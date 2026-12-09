@@ -97,9 +97,30 @@ def test_http_get_retries_server_errors_then_raises():
     url = "https://weather.uwyo.edu/wsgi/sounding?busy=1"
     responses.add(responses.GET, url, status=503)
     responses.add(responses.GET, url, status=503)
-    with patch("src.sounding_scraper.time.sleep"):
+    with patch("src.sounding_scraper.time.sleep") as sleep:
         with pytest.raises(FetchError):
             http_get(url, attempts=2)
+        sleep.assert_called_once_with(5)
+
+
+@responses.activate
+def test_http_get_recovers_after_transient_503():
+    url = "https://weather.uwyo.edu/wsgi/sounding?flaky=1"
+    responses.add(responses.GET, url, status=503)
+    responses.add(responses.GET, url, status=503)
+    responses.add(responses.GET, url, body="payload", status=200)
+    with patch("src.sounding_scraper.time.sleep") as sleep:
+        assert http_get(url, attempts=4) == "payload"
+    assert sleep.call_args_list == [
+        ((5,),),
+        ((10,),),
+    ]
+
+
+def test_retry_delay_caps_and_skips_final_wait():
+    assert sounding_scraper._retry_delay(0, 8) == 5
+    assert sounding_scraper._retry_delay(4, 8) == 60
+    assert sounding_scraper._retry_delay(7, 8) == 0
 
 
 def test_http_get_falls_back_when_ssl_verify_fails():
