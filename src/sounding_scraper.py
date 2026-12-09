@@ -76,8 +76,21 @@ class FetchError(RuntimeError):
 # After the first SSL failure we retry without verification for this process.
 _ssl_verify = True
 
+# Wyoming often answers 503 under load; wait longer between retries than a
+# short exponential (1/2/4s) so a daily cron can ride out brief outages.
+HTTP_ATTEMPTS = 8
+HTTP_BACKOFF_SECONDS = 5
+HTTP_BACKOFF_CAP_SECONDS = 60
 
-def http_get(url, timeout=45, attempts=4):
+
+def _retry_delay(attempt, attempts):
+    """Seconds to wait before the next try. No sleep after the final attempt."""
+    if attempt >= attempts - 1:
+        return 0
+    return min(HTTP_BACKOFF_CAP_SECONDS, HTTP_BACKOFF_SECONDS * (2 ** attempt))
+
+
+def http_get(url, timeout=45, attempts=HTTP_ATTEMPTS):
     """GET text. A missing sounding (HTTP 400 or 404) returns None."""
     global _ssl_verify
     last_error = None
@@ -108,10 +121,14 @@ def http_get(url, timeout=45, attempts=4):
                 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
                 _ssl_verify = False
                 continue
-            time.sleep(2 ** attempt)
+            delay = _retry_delay(attempt, attempts)
+            if delay:
+                time.sleep(delay)
         except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as error:
             last_error = error
-            time.sleep(2 ** attempt)
+            delay = _retry_delay(attempt, attempts)
+            if delay:
+                time.sleep(delay)
     raise FetchError(f"Opvragen mislukt na {attempts} pogingen: {last_error}")
 
 
