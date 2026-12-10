@@ -665,50 +665,339 @@ function drawCape() {
     });
 }
 
-function drawProfile() {
-    const canvas = document.getElementById("profile");
-    const box = prepare(canvas, 4, 26);
-    const { ctx, plot } = box;
+const STATION_LAT = 53.7123;
+const STATION_LON = 7.1519;
+const ASCENT_MPS = 5;
+const HODO_LAYERS = [
+    { maxKm: 1, color: "#e7a08a" },
+    { maxKm: 3, color: "#e7c48a" },
+    { maxKm: 6, color: "#9fd6ff" },
+    { maxKm: 12, color: "#8eb7e8" }
+];
+
+function profileSeries(timeIndex) {
     const temperature = [];
     const dew = [];
     for (let heightIndex = 0; heightIndex < active.nH; heightIndex += 1) {
-        const temp = sample(active, "TEMP", heightIndex, selected);
-        const humidity = sample(active, "RELH", heightIndex, selected);
+        const temp = sample(active, "TEMP", heightIndex, timeIndex);
+        const humidity = sample(active, "RELH", heightIndex, timeIndex);
         temperature.push(temp);
         dew.push(dewpoint(temp, humidity));
     }
+    return { temperature, dew };
+}
+
+function windComponents(knots, fromDeg) {
+    const speed = knots * 0.514444;
+    const rad = (fromDeg * Math.PI) / 180;
+    return {
+        u: -speed * Math.sin(rad),
+        v: -speed * Math.cos(rad)
+    };
+}
+
+function parcelPath(temperature, dew) {
+    let start = 0;
+    while (start < temperature.length && (!Number.isFinite(temperature[start]) || !Number.isFinite(dew[start]))) {
+        start += 1;
+    }
+    if (start >= temperature.length) return null;
+    const t0 = temperature[start];
+    const td0 = dew[start];
+    const z0 = active.heights[start];
+    const zLcl = z0 + Math.max(0, 125 * (t0 - td0));
+    const parcel = new Array(temperature.length).fill(null);
+    let moist = null;
+    for (let i = start; i < temperature.length; i += 1) {
+        const z = active.heights[i];
+        if (!Number.isFinite(z)) continue;
+        if (z <= zLcl) {
+            parcel[i] = t0 - 0.0098 * (z - z0);
+            moist = parcel[i];
+        } else {
+            if (moist == null) moist = t0 - 0.0098 * (zLcl - z0);
+            const prevZ = i > start ? active.heights[i - 1] : zLcl;
+            const step = Math.max(0, z - (Number.isFinite(prevZ) ? prevZ : zLcl));
+            moist -= 0.0065 * step;
+            parcel[i] = moist;
+        }
+    }
+    return { parcel, start, zLcl };
+}
+
+function shadeBuoyancy(ctx, box, xOf, temperature, parcelTemps) {
+    const { plot } = box;
+    const tropopause = active.tropopause[selected];
+    const top = Number.isFinite(tropopause) ? Math.min(tropopause, 14000) : 12000;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    for (let i = 0; i < temperature.length - 1; i += 1) {
+        const z0 = active.heights[i];
+        const z1 = active.heights[i + 1];
+        if (!Number.isFinite(z0) || z0 > top) continue;
+        const tEnv0 = temperature[i];
+        const tEnv1 = temperature[i + 1];
+        const p0 = parcelTemps[i];
+        const p1 = parcelTemps[i + 1];
+        if (![tEnv0, tEnv1, p0, p1].every(Number.isFinite)) continue;
+        const y0 = yOfHeight(box, active.heights, z0);
+        const y1 = yOfHeight(box, active.heights, Math.min(z1, top));
+        const warm = (p0 + p1) / 2 > (tEnv0 + tEnv1) / 2;
+        ctx.fillStyle = warm ? "rgba(231, 160, 138, 0.38)" : "rgba(142, 183, 232, 0.32)";
+        ctx.beginPath();
+        ctx.moveTo(xOf(tEnv0), y0);
+        ctx.lineTo(xOf(tEnv1), y1);
+        ctx.lineTo(xOf(p1), y1);
+        ctx.lineTo(xOf(p0), y0);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function hodoColor(heightM) {
+    const km = heightM / 1000;
+    for (const layer of HODO_LAYERS) {
+        if (km <= layer.maxKm) return layer.color;
+    }
+    return "rgba(159, 214, 255, 0.45)";
+}
+
+function buildTrajectory(timeIndex) {
+    const points = [[STATION_LAT, STATION_LON]];
+    let lat = STATION_LAT;
+    let lon = STATION_LON;
+    let prevZ = active.heights[0];
+    for (let heightIndex = 1; heightIndex < active.nH; heightIndex += 1) {
+        const z = active.heights[heightIndex];
+        const knots = sample(active, "SKNT", heightIndex, timeIndex);
+        const degrees = sample(active, "DRCT", heightIndex, timeIndex);
+        if (!Number.isFinite(z) || !Number.isFinite(knots) || !Number.isFinite(degrees)) continue;
+        const dz = z - prevZ;
+        if (!(dz > 0)) continue;
+        const dt = dz / ASCENT_MPS;
+        const { u, v } = windComponents(knots, degrees);
+        const metersEast = u * dt;
+        const metersNorth = v * dt;
+        lat += metersNorth / 111320;
+        lon += metersEast / (111320 * Math.cos((lat * Math.PI) / 180) || 1);
+        points.push([lat, lon]);
+        prevZ = z;
+        if (z > 30000) break;
+    }
+    return points;
+}
+
+function publishTrajectory() {
+    if (!active) return;
+    const detail = {
+        points: buildTrajectory(selected),
+        time: active.times[selected]
+    };
+    window.Noctilucent = window.Noctilucent || {};
+    window.Noctilucent.trajectory = detail;
+    window.dispatchEvent(new CustomEvent("noctilucent:trajectory", { detail }));
+}
+
+function strokeProfile(ctx, box, series, xOf, color, width = 1.8, alpha = 1) {
+    const { plot } = box;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    let open = false;
+    series.forEach((value, heightIndex) => {
+        if (!Number.isFinite(value)) {
+            open = false;
+            return;
+        }
+        const x = xOf(value);
+        const y = yOfHeight(box, active.heights, active.heights[heightIndex]);
+        if (!open) {
+            ctx.moveTo(x, y);
+            open = true;
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawProfileGuides(ctx, box, xOf, min, max) {
+    const { plot } = box;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    if (0 >= min && 0 <= max) {
+        const x = xOf(0);
+        ctx.strokeStyle = "rgba(231, 238, 248, 0.42)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x, plot.y);
+        ctx.lineTo(x, plot.y + plot.h);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(231, 238, 248, 0.55)";
+        ctx.font = "10px 'Source Sans 3', sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText("0 °C", Math.min(x + 4, plot.x + plot.w - 28), plot.y + 4);
+    }
+    const tropopause = active.tropopause[selected];
+    if (tropopause != null && Number.isFinite(tropopause)) {
+        const y = yOfHeight(box, active.heights, tropopause);
+        if (y >= plot.y && y <= plot.y + plot.h) {
+            ctx.strokeStyle = "rgba(159, 214, 255, 0.7)";
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(plot.x, y);
+            ctx.lineTo(plot.x + plot.w, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+    }
+    ctx.restore();
+}
+
+function drawProfileBarbs(ctx, box) {
+    const { plot } = box;
+    const step = plot.h < 320 ? 5 : 4;
+    const x = plot.x + plot.w - 10;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    for (let heightIndex = 0; heightIndex < active.nH; heightIndex += step) {
+        const knots = sample(active, "SKNT", heightIndex, selected);
+        const degrees = sample(active, "DRCT", heightIndex, selected);
+        if (!Number.isFinite(knots) || !Number.isFinite(degrees)) continue;
+        const y = yOfHeight(box, active.heights, active.heights[heightIndex]);
+        if (y < plot.y + 8 || y > plot.y + plot.h - 8) continue;
+        drawBarb(ctx, x, y, degrees, knots);
+    }
+    ctx.restore();
+}
+
+function drawHodograph() {
+    const canvas = document.getElementById("hodograph");
+    if (!canvas || !active) return;
+    const box = prepare(canvas, 8, 8);
+    const { ctx, plot } = box;
+    const vectors = [];
+    let maxSpeed = 20;
+    for (let heightIndex = 0; heightIndex < active.nH; heightIndex += 1) {
+        const height = active.heights[heightIndex];
+        const knots = sample(active, "SKNT", heightIndex, selected);
+        const degrees = sample(active, "DRCT", heightIndex, selected);
+        if (!Number.isFinite(height) || !Number.isFinite(knots) || !Number.isFinite(degrees)) continue;
+        if (height > 12000) break;
+        const rad = (degrees * Math.PI) / 180;
+        const u = -knots * Math.sin(rad);
+        const v = -knots * Math.cos(rad);
+        vectors.push({ u, v, height, knots });
+        maxSpeed = Math.max(maxSpeed, Math.hypot(u, v));
+    }
+    maxSpeed = Math.ceil(maxSpeed / 10) * 10;
+    const size = Math.min(plot.w, plot.h);
+    const ox = plot.x + plot.w / 2;
+    const oy = plot.y + plot.h / 2;
+    const scale = (size * 0.42) / (maxSpeed || 1);
+    const toX = (u) => ox + u * scale;
+    const toY = (v) => oy - v * scale;
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(147, 164, 195, 0.28)";
+    ctx.fillStyle = "rgba(147, 164, 195, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.font = "10px 'Source Sans 3', sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (let ring = 10; ring <= maxSpeed; ring += 10) {
+        ctx.beginPath();
+        ctx.arc(ox, oy, ring * scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText(`${ring}`, ox + 3, oy - ring * scale);
+    }
+    ctx.beginPath();
+    ctx.moveTo(ox - size * 0.45, oy);
+    ctx.lineTo(ox + size * 0.45, oy);
+    ctx.moveTo(ox, oy - size * 0.45);
+    ctx.lineTo(ox, oy + size * 0.45);
+    ctx.stroke();
+    ctx.fillText("W", ox - size * 0.45, oy - 8);
+    ctx.fillText("O", ox + size * 0.42, oy - 8);
+    ctx.fillText("N", ox + 4, oy - size * 0.45);
+    ctx.fillText("Z", ox + 4, oy + size * 0.42);
+
+    for (let i = 1; i < vectors.length; i += 1) {
+        const a = vectors[i - 1];
+        const b = vectors[i];
+        ctx.strokeStyle = hodoColor(b.height);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(toX(a.u), toY(a.v));
+        ctx.lineTo(toX(b.u), toY(b.v));
+        ctx.stroke();
+    }
+    let markedKm = -1;
+    vectors.forEach((point) => {
+        const km = Math.floor(point.height / 1000);
+        if (km <= markedKm || km < 1 || km > 12) return;
+        if (point.height - km * 1000 > 250) return;
+        markedKm = km;
+        ctx.fillStyle = hodoColor(point.height);
+        ctx.beginPath();
+        ctx.arc(toX(point.u), toY(point.v), 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#93a4c3";
+        ctx.fillText(`${km}`, toX(point.u) + 4, toY(point.v));
+    });
+    if (vectors.length) {
+        ctx.fillStyle = "#e7eef8";
+        ctx.beginPath();
+        ctx.arc(toX(vectors[0].u), toY(vectors[0].v), 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function drawProfile() {
+    const canvas = document.getElementById("profile");
+    const box = prepare(canvas, 18, 26);
+    const { ctx, plot } = box;
+    const { temperature, dew } = profileSeries(selected);
     const axis = soundingAxis(active);
     const { min, max } = axis;
     const xOf = (value) => plot.x + ((value - min) / (max - min)) * plot.w;
-    const stroke = (series, color) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(plot.x, plot.y, plot.w, plot.h);
-        ctx.clip();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        let open = false;
-        series.forEach((value, heightIndex) => {
-            if (!Number.isFinite(value)) {
-                open = false;
-                return;
-            }
-            const x = xOf(value);
-            const y = yOfHeight(box, active.heights, active.heights[heightIndex]);
-            if (!open) {
-                ctx.moveTo(x, y);
-                open = true;
-            } else {
-                ctx.lineTo(x, y);
-            }
-        });
-        ctx.stroke();
-        ctx.restore();
-    };
+    const lifted = parcelPath(temperature, dew);
+
+    if (selected > 0) {
+        const gap = active.times[selected] - active.times[selected - 1];
+        if (gap > 0 && gap <= 36 * 3600000) {
+            const previous = profileSeries(selected - 1);
+            strokeProfile(ctx, box, previous.temperature, xOf, "#f2d3b0", 1.2, 0.22);
+            strokeProfile(ctx, box, previous.dew, xOf, "#8eb7e8", 1.2, 0.22);
+        }
+    }
+
     drawHeightAxis(ctx, box, active.heights);
-    stroke(temperature, "#f2d3b0");
-    stroke(dew, "#8eb7e8");
+    if (lifted) shadeBuoyancy(ctx, box, xOf, temperature, lifted.parcel);
+    drawProfileGuides(ctx, box, xOf, min, max);
+    strokeProfile(ctx, box, temperature, xOf, "#f2d3b0");
+    strokeProfile(ctx, box, dew, xOf, "#8eb7e8");
+    if (lifted) strokeProfile(ctx, box, lifted.parcel, xOf, "#f7fbff", 1.5, 0.9);
+    drawProfileBarbs(ctx, box);
+
     ctx.font = "11px 'Source Sans 3', sans-serif";
     ctx.fillStyle = "#93a4c3";
     ctx.textAlign = "center";
@@ -721,24 +1010,47 @@ function drawProfile() {
         const x = atStart ? plot.x : atEnd ? plot.x + plot.w : xOf(tick);
         ctx.fillText(formatNum(tick, 0), x, plot.y + plot.h + 8);
     });
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#f2d3b0";
-    ctx.fillText("Temperatuur", plot.x, plot.y + 4);
-    ctx.fillStyle = "#8eb7e8";
-    ctx.fillText("Dauwpunt", plot.x + 88, plot.y + 4);
 
     const surfaceTemp = temperature[0];
     const surfaceDew = dew[0];
     const wind = sample(active, "SKNT", 0, selected);
     const direction = sample(active, "DRCT", 0, selected);
     const tropopause = active.tropopause[selected];
+    const kIndex = indexValueAt("k");
+    const cape = indexValueAt("cape");
+    const mucape = indexValueAt("mucape");
+    const energy = mucape != null && Number.isFinite(mucape) ? mucape : cape;
+    const energyLabel = mucape != null && Number.isFinite(mucape) ? "MUCAPE" : "CAPE";
     document.getElementById("profile-time").textContent = formatStamp(active.times[selected]);
     document.getElementById("profile-meta").innerHTML = `
         <div><dt>Temperatuur</dt><dd>${formatNum(surfaceTemp, 1)} °C</dd></div>
         <div><dt>Dauwpunt</dt><dd>${formatNum(surfaceDew, 1)} °C</dd></div>
         <div><dt>Wind</dt><dd>${formatNum(direction, 0)}° · ${formatNum(wind, 0)} kt</dd></div>
         <div><dt>Tropopauze</dt><dd>${tropopause == null ? "geen" : `${formatNum(tropopause / 1000, 1)} km`}</dd></div>
+        <div data-tone="${toneForK(kIndex)}"><dt>K-index</dt><dd>${formatNum(kIndex, 1)}</dd></div>
+        <div data-tone="${toneForCape(energy)}"><dt>${energyLabel}</dt><dd>${energy == null ? "geen" : `${formatNum(energy, 0)} J/kg`}</dd></div>
     `;
+}
+
+function drawSoundingPanel() {
+    drawProfile();
+    drawHodograph();
+    publishTrajectory();
+}
+
+function toneForK(value) {
+    if (value == null || !Number.isFinite(value)) return "neutral";
+    if (value >= 35) return "alert";
+    if (value >= 26) return "watch";
+    if (value < 20) return "calm";
+    return "neutral";
+}
+
+function toneForCape(value) {
+    if (value == null || !Number.isFinite(value)) return "neutral";
+    if (value >= 2500) return "alert";
+    if (value >= 1000) return "watch";
+    return "calm";
 }
 
 function indexValueAt(key) {
@@ -966,7 +1278,7 @@ function drawFields() {
     drawK();
     drawCape();
     paintScale("scale-moist", SCALES[moisture]);
-    drawProfile();
+    drawSoundingPanel();
     drawCursors();
     updateReadout();
 }
@@ -975,7 +1287,7 @@ function selectIndex(index) {
     const next = Math.max(t0, Math.min(t1 - 1, index));
     if (next === selected) return;
     selected = next;
-    drawProfile();
+    drawSoundingPanel();
     drawCursors();
     updateReadout();
 }
@@ -989,7 +1301,7 @@ function setHover(canvas, clientX, clientY) {
     hoverHeight = nextHeight;
     hoverField = canvas.id;
     if (!timeChanged && !hoverChanged) return;
-    if (timeChanged) drawProfile();
+    if (timeChanged) drawSoundingPanel();
     drawCursors();
     updateReadout();
 }
@@ -1035,6 +1347,10 @@ function fillHero() {
     document.getElementById("hero-cape").textContent = latest.mucape == null
         ? "geen"
         : `${formatNum(latest.mucape, 0)} J/kg`;
+    const kCard = document.getElementById("hero-k-card");
+    const capeCard = document.getElementById("hero-cape-card");
+    if (kCard) kCard.dataset.tone = toneForK(latest.kIndex);
+    if (capeCard) capeCard.dataset.tone = toneForCape(latest.mucape);
 }
 
 async function applyPeriod(id) {
@@ -1260,6 +1576,8 @@ function bindCharts() {
     });
     observer.observe(document.querySelector(".charts"));
     observer.observe(document.getElementById("profile"));
+    const hodo = document.getElementById("hodograph");
+    if (hodo) observer.observe(hodo);
 }
 
 function showError(error) {

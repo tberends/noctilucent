@@ -26,6 +26,10 @@
     /* Duotone inks: pale noctilucent highlight + deep night shadow */
     --duo-light: #d7ebf8;
     --duo-shadow: #0c1a2e;
+    --tone-calm: #8eb7e8;
+    --tone-watch: #e7c48a;
+    --tone-alert: #e7a08a;
+    --grain: url("../images/grain.svg");
 }
 
 * {
@@ -52,6 +56,18 @@ body {
     font-size: 1.05rem;
     line-height: 1.5;
     -webkit-tap-highlight-color: rgba(159, 214, 255, 0.18);
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: var(--grain);
+    background-size: 120px 120px;
+    mix-blend-mode: soft-light;
 }
 
 a {
@@ -225,7 +241,34 @@ button:focus-visible {
     border: 1px solid var(--line);
     border-radius: 14px;
     backdrop-filter: blur(10px);
+    box-shadow: inset 0 1px 0 rgba(215, 235, 248, 0.06);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
+
+.stats div[data-tone="calm"] {
+    border-color: rgba(142, 183, 232, 0.45);
+    box-shadow:
+        inset 0 1px 0 rgba(215, 235, 248, 0.06),
+        0 0 0 1px rgba(142, 183, 232, 0.12);
+}
+
+.stats div[data-tone="watch"] {
+    border-color: rgba(231, 196, 138, 0.5);
+    box-shadow:
+        inset 0 1px 0 rgba(215, 235, 248, 0.06),
+        0 0 0 1px rgba(231, 196, 138, 0.12);
+}
+
+.stats div[data-tone="alert"] {
+    border-color: rgba(231, 160, 138, 0.55);
+    box-shadow:
+        inset 0 1px 0 rgba(215, 235, 248, 0.06),
+        0 0 0 1px rgba(231, 160, 138, 0.14);
+}
+
+.stats div[data-tone="calm"] dd { color: var(--tone-calm); }
+.stats div[data-tone="watch"] dd { color: var(--tone-watch); }
+.stats div[data-tone="alert"] dd { color: var(--tone-alert); }
 
 .stats div,
 .profile-meta div,
@@ -317,10 +360,26 @@ button:focus-visible {
 }
 
 .card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 18px;
     padding: 1rem 1rem 0.85rem;
+    box-shadow: inset 0 1px 0 rgba(215, 235, 248, 0.05);
+}
+
+.card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.07;
+    background-image: var(--grain);
+    background-size: 120px 120px;
+    mask-image: radial-gradient(120% 90% at 100% 0%, #000 0%, transparent 58%);
 }
 
 .card-head h2 {
@@ -417,6 +476,88 @@ button:focus-visible {
 .swatch.mucape { border-color: #f3d2c4; }
 .swatch.lifted { border-color: #8eb7e8; }
 .swatch.virtual { border-color: #d5e6f8; }
+.swatch.temp { border-color: #f2d3b0; }
+.swatch.dew { border-color: #8eb7e8; }
+.swatch.parcel { border-color: #f7fbff; }
+.swatch.zero { border-color: rgba(231, 238, 248, 0.55); }
+.swatch.trop { border-color: rgba(159, 214, 255, 0.75); }
+
+.swatch.dashed {
+    border-top-style: dashed;
+}
+
+.swatch.fill {
+    width: 0.85rem;
+    height: 0.55rem;
+    border: 0;
+    border-radius: 2px;
+    margin-right: 0.35rem;
+    vertical-align: middle;
+}
+
+.swatch.cape-fill { background: rgba(231, 160, 138, 0.55); }
+.swatch.cin-fill { background: rgba(142, 183, 232, 0.5); }
+
+.profile-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.75rem;
+    margin: 0.45rem 0 0.55rem;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.hodo-block {
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+}
+
+.hodo-title {
+    margin: 0;
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 500;
+    font-size: 1.15rem;
+}
+
+.hodo-note {
+    margin: 0.25rem 0 0.55rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+#hodograph {
+    display: block;
+    width: 100%;
+    height: 220px;
+}
+
+.hodo-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+    margin: 0.45rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.hodo-swatch {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0;
+    border-top: 2px solid currentColor;
+    margin-right: 0.3rem;
+    vertical-align: middle;
+}
+
+.hodo-0 { color: #e7a08a; }
+.hodo-1 { color: #e7c48a; }
+.hodo-3 { color: #9fd6ff; }
+.hodo-6 { color: #8eb7e8; }
 
 .profile-card {
     position: sticky;
@@ -435,6 +576,10 @@ button:focus-visible {
 .profile-meta dd {
     font-size: 1rem;
 }
+
+.profile-meta [data-tone="calm"] dd { color: var(--tone-calm); }
+.profile-meta [data-tone="watch"] dd { color: var(--tone-watch); }
+.profile-meta [data-tone="alert"] dd { color: var(--tone-alert); }
 
 .status:empty {
     display: none;
@@ -496,10 +641,27 @@ button:focus-visible {
 }
 
 .launch-marker {
+    position: relative;
+    background: transparent;
+    border: 0;
+}
+
+.launch-marker-core {
+    position: absolute;
+    inset: 0;
     background: var(--ice);
     border: 2px solid #f7fbff;
     border-radius: 50%;
-    box-shadow: 0 0 0 5px rgba(159, 214, 255, 0.35);
+    box-shadow: 0 0 0 4px rgba(159, 214, 255, 0.28);
+}
+
+.launch-marker-pulse {
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    border: 1px solid rgba(159, 214, 255, 0.55);
+    opacity: 0;
+    animation: marker-pulse 2.8s ease-out infinite;
 }
 
 .launch-map .leaflet-bar {
@@ -544,6 +706,67 @@ button:focus-visible {
 
 .launch-map .leaflet-control-attribution a {
     color: var(--ice);
+}
+
+.altitude-figure,
+.nlc-figure {
+    margin: 1rem 0 0;
+}
+
+.altitude-figure img,
+.nlc-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 34rem;
+}
+
+.nlc-figure {
+    margin-top: 1.25rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--line);
+}
+
+.nlc-figure figcaption {
+    margin: 0 0 0.65rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.nlc-figure img {
+    max-width: 100%;
+}
+
+.nlc-types {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem 1.25rem;
+    margin: 0.95rem 0 0;
+}
+
+.nlc-types dt {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 500;
+    font-size: 1.05rem;
+    color: var(--ink);
+}
+
+.nlc-types dd {
+    margin: 0.3rem 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+
+.map-caption {
+    margin: 1rem 0 0;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+}
+
+.launch-map .launch-trajectory {
+    filter: drop-shadow(0 0 4px rgba(159, 214, 255, 0.35));
 }
 
 .notes {
@@ -702,7 +925,7 @@ button:focus-visible {
     object-fit: cover;
     object-position: center 12%;
     border: 0;
-    filter: grayscale(1) contrast(1.08) brightness(1.06) blur(0.3px);
+    filter: grayscale(1) contrast(1.08) brightness(1.06);
     mix-blend-mode: multiply;
     transition: transform 0.35s ease;
 }
@@ -872,6 +1095,23 @@ button:focus-visible {
     }
 }
 
+@keyframes marker-pulse {
+    0% {
+        transform: scale(0.72);
+        opacity: 0.55;
+    }
+
+    70% {
+        transform: scale(1.35);
+        opacity: 0;
+    }
+
+    100% {
+        transform: scale(1.35);
+        opacity: 0;
+    }
+}
+
 @media (max-width: 980px) {
     .stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -978,7 +1218,22 @@ button:focus-visible {
 
     .hero-lead {
         margin-bottom: 0.95rem;
+        max-width: calc(100% - 0.25rem);
         font-size: 1rem;
+    }
+
+    .profile-legend {
+        gap: 0.35rem 0.65rem;
+        font-size: 0.72rem;
+    }
+
+    .altitude-figure {
+        margin-top: 0.85rem;
+    }
+
+    .nlc-figure {
+        margin-top: 1rem;
+        padding-top: 0.95rem;
     }
 
     .stats {
@@ -1089,9 +1344,14 @@ button:focus-visible {
         font-size: 0.72rem;
     }
 
-    .notes {
+    .notes,
+    .nlc-types {
         grid-template-columns: 1fr;
         gap: 1.1rem;
+    }
+
+    #hodograph {
+        height: 200px;
     }
 
     .launch-map {
@@ -1124,6 +1384,31 @@ button:focus-visible {
     }
 }
 
+@media (max-width: 390px) {
+    .hero-copy {
+        padding-right: 3.6rem;
+    }
+
+    .hero-balloon {
+        top: 1.35rem;
+        width: 2.85rem;
+    }
+
+    .hero-title {
+        font-size: clamp(1.55rem, 7.2vw, 1.9rem);
+    }
+
+    .stats dd {
+        font-size: 1.05rem;
+    }
+
+    .profile-legend {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.3rem 0.5rem;
+    }
+}
+
 @media (max-width: 380px) {
     .team {
         grid-template-columns: 1fr;
@@ -1147,8 +1432,14 @@ button:focus-visible {
     .hero-sky-art,
     .hero-balloon,
     .sky-divider img,
-    .contact-visual {
+    .contact-visual,
+    .launch-marker-pulse {
         animation: none;
+    }
+
+    .launch-marker-pulse {
+        opacity: 0.35;
+        transform: scale(1.05);
     }
 
     .team-member:hover .portrait,

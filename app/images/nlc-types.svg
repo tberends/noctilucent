@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 132" fill="none" role="img" aria-label="Drie vormen van lichtende nachtwolken">
+  <defs>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6ea0c8" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#e7f2fb" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#9fd6ff" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <rect x="8" y="8" width="156" height="96" rx="12" fill="rgba(14,22,38,0.72)" stroke="rgba(214,228,240,0.16)"/>
+    <path d="M24 58 C48 50 72 62 96 54 C120 46 136 56 148 52" stroke="url(#band)" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+    <path d="M28 66 C52 60 76 70 100 64 C124 58 138 66 148 64" stroke="url(#band)" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+    <text x="86" y="122" text-anchor="middle" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="12">Type I · sluiers</text>
+  </g>
+  <g transform="translate(176 0)">
+    <rect x="8" y="8" width="156" height="96" rx="12" fill="rgba(14,22,38,0.72)" stroke="rgba(214,228,240,0.16)"/>
+    <path d="M22 44 C50 36 78 48 104 40 C128 34 142 42 150 40" stroke="url(#band)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M22 58 C52 50 80 62 106 54 C130 48 142 56 150 54" stroke="url(#band)" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+    <path d="M22 72 C48 66 82 76 108 68 C130 62 142 70 150 68" stroke="url(#band)" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    <text x="86" y="122" text-anchor="middle" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="12">Type II · banden</text>
+  </g>
+  <g transform="translate(352 0)">
+    <rect x="8" y="8" width="156" height="96" rx="12" fill="rgba(14,22,38,0.72)" stroke="rgba(214,228,240,0.16)"/>
+    <path d="M24 70 Q40 42 56 70 Q72 98 88 70 Q104 42 120 70 Q136 98 148 70" stroke="url(#band)" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+    <path d="M28 58 Q44 38 60 58 Q76 78 92 58 Q108 38 124 58" stroke="#e7f2fb" stroke-opacity="0.45" stroke-width="2" fill="none"/>
+    <text x="86" y="122" text-anchor="middle" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="12">Type III · billows</text>
+  </g>
+</svg>

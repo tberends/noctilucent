@@ -26,6 +26,7 @@ if (mapElement) {
 
     const icon = L.divIcon({
         className: "launch-marker",
+        html: '<span class="launch-marker-pulse" aria-hidden="true"></span><span class="launch-marker-core" aria-hidden="true"></span>',
         iconSize: [14, 14],
         iconAnchor: [7, 7]
     });
@@ -35,6 +36,41 @@ if (mapElement) {
         title: "DWD-station 10113, Norderney",
         keyboard: true
     }).addTo(map);
+
+    const trajectory = L.polyline([], {
+        className: "launch-trajectory",
+        color: "#9fd6ff",
+        weight: 2.5,
+        opacity: 0.85,
+        lineCap: "round",
+        lineJoin: "round"
+    }).addTo(map);
+
+    let fitted = false;
+    const showTrajectory = (points) => {
+        if (!points || points.length < 2) {
+            trajectory.setLatLngs([]);
+            return;
+        }
+        trajectory.setLatLngs(points);
+        if (!fitted) {
+            const bounds = L.latLngBounds(points);
+            if (bounds.isValid()) {
+                map.fitBounds(bounds.pad(0.45), {
+                    animate: !reduceMotion,
+                    maxZoom: 9
+                });
+                fitted = true;
+            }
+        }
+    };
+
+    window.addEventListener("noctilucent:trajectory", (event) => {
+        showTrajectory(event.detail?.points || []);
+    });
+    if (window.Noctilucent?.trajectory?.points) {
+        showTrajectory(window.Noctilucent.trajectory.points);
+    }
 
     let frame = 0;
     const refreshSize = () => {

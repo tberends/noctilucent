@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 168" fill="none" role="img" aria-label="Hoogteladder van oppervlak tot mesopauze">
+  <defs>
+    <linearGradient id="col" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#0c1524"/>
+      <stop offset="55%" stop-color="#12233a"/>
+      <stop offset="100%" stop-color="#1a3558"/>
+    </linearGradient>
+  </defs>
+  <rect x="18" y="10" width="56" height="148" rx="10" fill="url(#col)" stroke="rgba(214,228,240,0.2)"/>
+  <path d="M22 118 C34 112 46 120 58 114 C66 110 70 112 74 110" stroke="#9fd6ff" stroke-opacity="0.55" stroke-width="2" fill="none"/>
+  <circle cx="46" cy="128" r="5" fill="#d7ebf8"/>
+  <path d="M46 133 V148" stroke="#d7ebf8" stroke-width="1.4"/>
+  <rect x="42" y="147" width="8" height="6" rx="1" fill="#9fd6ff"/>
+  <path d="M74 46 H92" stroke="rgba(159,214,255,0.55)" stroke-width="1.2"/>
+  <path d="M74 92 H92" stroke="rgba(159,214,255,0.55)" stroke-width="1.2"/>
+  <path d="M74 148 H92" stroke="rgba(159,214,255,0.55)" stroke-width="1.2"/>
+  <text x="100" y="50" fill="#e7eef8" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">~80 km · mesopauze / NLC</text>
+  <text x="100" y="96" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">~30 km · top van de sonde</text>
+  <text x="100" y="152" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">0 km · Norderney</text>
+</svg>
