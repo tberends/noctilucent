@@ -89,7 +89,7 @@
 <body>
     <header class="site-header">
         <a class="brand" href="#metingen">
-            <span class="brand-mark" aria-hidden="true"></span>
+            <img class="brand-mark" src="app/images/favicon.svg" alt="" width="32" height="32" decoding="async">
             <span class="brand-name">Noctilucent</span>
         </a>
         <p class="station-line">
@@ -107,9 +107,15 @@
 
     <main>
         <section class="hero" aria-label="Laatste oplating">
-            <div class="wrap">
-                <h1 class="hero-title">Radiosondes Norderney</h1>
+            <div class="hero-sky" aria-hidden="true">
+                <img class="hero-sky-art" src="app/images/hero-sky.svg" alt="" width="1440" height="560" decoding="async">
+                <div class="hero-sky-veil"></div>
+            </div>
+            <div class="wrap hero-copy">
                 <p class="eyebrow" id="hero-place">Station 10113</p>
+                <h1 class="hero-title">Radiosondes Norderney</h1>
+                <p class="hero-lead">Temperatuur, wind en vocht van het oppervlak tot ongeveer 30&nbsp;km.</p>
+                <img class="hero-balloon" src="app/images/hero-balloon.svg" alt="" width="64" height="96" decoding="async" aria-hidden="true">
                 <dl class="stats">
                     <div>
                         <dt>Temperatuur</dt>
@@ -257,6 +263,10 @@
             <p class="status" id="status" role="status"></p>
         </section>
 
+        <div class="sky-divider" aria-hidden="true">
+            <img src="app/images/nlc-band.svg" alt="" width="1200" height="120" decoding="async">
+        </div>
+
         <section class="prose wrap" id="toelichting">
             <div class="card toelichting-card">
                 <div class="explain">
@@ -272,20 +282,33 @@
                 </div>
                 <dl class="notes">
                     <div>
-                        <dt>K-index</dt>
+                        <dt>
+                            <span class="note-icon note-icon-k" aria-hidden="true"></span>
+                            K-index
+                        </dt>
                         <dd>Onder 20 is onweer zeldzaam. Tussen 26 en 30 zijn losse buien mogelijk, boven 35 een breder gebied.</dd>
                     </div>
                     <div>
-                        <dt>CAPE</dt>
+                        <dt>
+                            <span class="note-icon note-icon-cape" aria-hidden="true"></span>
+                            CAPE
+                        </dt>
                         <dd>Onder 1.000 J/kg is de convectie zwak, van 1.000 tot 2.500 matig, daarboven sterk. MUCAPE geldt voor de meest onstabiele laag. De oudere oppervlakte-CAPE stopt op 26 juni 2026.</dd>
                     </div>
                     <div>
-                        <dt>Lifted index</dt>
+                        <dt>
+                            <span class="note-icon note-icon-lifted" aria-hidden="true"></span>
+                            Lifted index
+                        </dt>
                         <dd>Boven 2 is de kolom stabiel. Onder 0 wordt buivorming waarschijnlijker. De virtuele index telt het vocht in de temperatuur mee.</dd>
                     </div>
                 </dl>
             </div>
         </section>
+
+        <div class="sky-divider sky-divider-soft" aria-hidden="true">
+            <img src="app/images/nlc-band.svg" alt="" width="1200" height="120" decoding="async">
+        </div>
 
         <section class="wrap about" id="over">
             <header class="about-head">
@@ -332,16 +355,24 @@
             </ul>
         </section>
 
-        <section class="prose wrap" id="contact">
-            <h2>Contact</h2>
-            <p>Vragen over de metingen of over het onderzoek kunt u mailen.</p>
-            <p><a class="mail" href="mailto:yorickdw@gmail.com">Stuur een e-mail</a></p>
+        <section class="prose wrap contact" id="contact">
+            <div class="contact-card card">
+                <div class="contact-copy">
+                    <h2>Contact</h2>
+                    <p>Vragen over de metingen of over het onderzoek kunt u mailen.</p>
+                    <p><a class="mail" href="mailto:yorickdw@gmail.com">Stuur een e-mail</a></p>
+                </div>
+                <div class="contact-visual" aria-hidden="true">
+                    <img src="app/images/favicon.svg" alt="" width="96" height="96" decoding="async">
+                </div>
+            </div>
         </section>
     </main>
 
     <footer class="site-footer">
-        <div class="wrap">
+        <div class="wrap footer-row">
             <p>© 2026 Noctilucent. Radiosondes van Deutscher Wetterdienst, station Norderney.</p>
+            <img class="footer-mark" src="app/images/favicon.svg" alt="" width="28" height="28" decoding="async">
         </div>
     </footer>
 
