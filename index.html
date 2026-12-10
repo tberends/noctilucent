@@ -133,11 +133,11 @@
                         <dt>Tropopauze</dt>
                         <dd id="hero-trop"></dd>
                     </div>
-                    <div>
+                    <div id="hero-k-card" data-tone="neutral">
                         <dt>K-index</dt>
                         <dd id="hero-k"></dd>
                     </div>
-                    <div>
+                    <div id="hero-cape-card" data-tone="neutral">
                         <dt>MUCAPE</dt>
                         <dd id="hero-cape"></dd>
                     </div>
@@ -255,8 +255,28 @@
                     <header class="card-head">
                         <h2>Sounding</h2>
                         <p id="profile-time"></p>
+                        <ul class="profile-legend" aria-hidden="true">
+                            <li><i class="swatch solid temp"></i>Temperatuur</li>
+                            <li><i class="swatch solid dew"></i>Dauwpunt</li>
+                            <li><i class="swatch solid parcel"></i>Parcel</li>
+                            <li><i class="swatch fill cape-fill"></i>CAPE</li>
+                            <li><i class="swatch fill cin-fill"></i>CIN</li>
+                            <li><i class="swatch dashed zero"></i>0 °C</li>
+                            <li><i class="swatch dashed trop"></i>Tropopauze</li>
+                        </ul>
                     </header>
-                    <canvas id="profile" aria-label="Sounding van temperatuur en dauwpunt"></canvas>
+                    <canvas id="profile" aria-label="Sounding van temperatuur, dauwpunt en parcel"></canvas>
+                    <div class="hodo-block">
+                        <h3 class="hodo-title">Hodograaf</h3>
+                        <p class="hodo-note">Windvectoren vanaf het oppervlak, gekleurd per laag.</p>
+                        <canvas id="hodograph" aria-label="Hodograaf van windsnelheid en -richting"></canvas>
+                        <ul class="hodo-legend" aria-hidden="true">
+                            <li><i class="hodo-swatch hodo-0"></i>0–1 km</li>
+                            <li><i class="hodo-swatch hodo-1"></i>1–3 km</li>
+                            <li><i class="hodo-swatch hodo-3"></i>3–6 km</li>
+                            <li><i class="hodo-swatch hodo-6"></i>6–12 km</li>
+                        </ul>
+                    </div>
                     <dl class="profile-meta" id="profile-meta"></dl>
                 </aside>
             </div>
@@ -277,9 +297,31 @@
                             en af en toe om 06:00 of 18:00. Een oplating geeft temperatuur, vocht en wind
                             van het oppervlak tot de top van de sonde, meestal rond 30 km.
                         </p>
+                        <figure class="altitude-figure">
+                            <img src="app/images/altitude-ladder.svg" alt="Hoogteladder: oppervlak, sondeplafond rond 30 km en mesopauze rond 80 km" width="280" height="168" decoding="async">
+                        </figure>
                     </div>
                     <div id="launch-map" class="launch-map" role="region" aria-label="Kaart van DWD-station 10113 op Norderney"></div>
                 </div>
+                <p class="map-caption">De ijsblauwe lijn op de kaart is een geschatte drift tijdens de oplating, berekend uit het windprofiel van de geselecteerde sounding (stijgsnelheid circa 5&nbsp;m/s).</p>
+                <figure class="nlc-figure">
+                    <figcaption>Vormen van lichtende nachtwolken (WMO)</figcaption>
+                    <img src="app/images/nlc-types.svg" alt="Schets van NLC type I sluiers, type II banden en type III billows" width="520" height="132" decoding="async">
+                    <dl class="nlc-types">
+                        <div>
+                            <dt>Type I · sluiers</dt>
+                            <dd>Dunne, vaak structuurarme lagen. Ze vormen de zwakste gloed en liggen als een sluier over de schemerhemel.</dd>
+                        </div>
+                        <div>
+                            <dt>Type II · banden</dt>
+                            <dd>Lange, min of meer parallelle strepen. Dit is het type dat Noctilucent in de merktekening gebruikt: heldere ijsblauwe banden.</dd>
+                        </div>
+                        <div>
+                            <dt>Type III · billows</dt>
+                            <dd>Korte, dichte rimpelingen of kamvormige golven, vaak waar banden elkaar kruisen. Ze wijzen op golfbeweging in de mesosfeer.</dd>
+                        </div>
+                    </dl>
+                </figure>
                 <dl class="notes">
                     <div>
                         <dt>
@@ -293,7 +335,7 @@
                             <span class="note-icon note-icon-cape" aria-hidden="true"></span>
                             CAPE
                         </dt>
-                        <dd>Onder 1.000 J/kg is de convectie zwak, van 1.000 tot 2.500 matig, daarboven sterk. MUCAPE geldt voor de meest onstabiele laag. De oudere oppervlakte-CAPE stopt op 26 juni 2026.</dd>
+                        <dd>Onder 1.000 J/kg is de convectie zwak, van 1.000 tot 2.500 matig, daarboven sterk. MUCAPE geldt voor de meest onstabiele laag. De oudere oppervlakte-CAPE stopt op 26 juni 2026. Op de sounding is CAPE oranje en CIN cyaan geschat vanaf het oppervlakteparcel.</dd>
                     </div>
                     <div>
                         <dt>
