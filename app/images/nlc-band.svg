@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" fill="none" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6ea0c8" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#6ea0c8" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#e7f2fb" stop-opacity="0.9"/>
+      <stop offset="78%" stop-color="#9fd6ff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#6ea0c8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <g filter="url(#blur)">
+    <path d="M0 70 C180 40 320 85 480 62 C660 36 820 55 980 42 C1100 34 1160 48 1200 40 L1200 95 C1040 105 860 88 700 95 C500 105 300 88 0 100 Z" fill="url(#band)" opacity="0.75"/>
+    <path d="M40 48 C220 28 380 58 540 44 C740 24 900 38 1160 28" stroke="url(#band)" stroke-width="6" stroke-linecap="round" opacity="0.45"/>
+  </g>
+</svg>
