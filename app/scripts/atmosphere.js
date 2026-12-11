@@ -668,12 +668,18 @@ function drawCape() {
 const STATION_LAT = 53.7123;
 const STATION_LON = 7.1519;
 const ASCENT_MPS = 5;
-const HODO_LAYERS = [
-    { maxKm: 1, color: "#e7a08a" },
-    { maxKm: 3, color: "#e7c48a" },
-    { maxKm: 6, color: "#9fd6ff" },
-    { maxKm: 12, color: "#8eb7e8" }
+const HODO_STOPS = [
+    { km: 0, color: "#e7a08a" },
+    { km: 1, color: "#e7c48a" },
+    { km: 3, color: "#9fd6ff" },
+    { km: 6, color: "#8eb7e8" },
+    { km: 12, color: "#6f9fd6" }
 ];
+
+function parseHexColor(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
 
 function profileSeries(timeIndex) {
     const temperature = [];
@@ -758,18 +764,33 @@ function shadeBuoyancy(ctx, box, xOf, temperature, parcelTemps) {
 }
 
 function hodoColor(heightM) {
-    const km = heightM / 1000;
-    for (const layer of HODO_LAYERS) {
-        if (km <= layer.maxKm) return layer.color;
+    if (!Number.isFinite(heightM)) return HODO_STOPS[0].color;
+    const km = Math.max(0, Math.min(HODO_STOPS[HODO_STOPS.length - 1].km, heightM / 1000));
+    let index = 0;
+    while (index < HODO_STOPS.length - 1 && HODO_STOPS[index + 1].km <= km) {
+        index += 1;
     }
-    return "rgba(159, 214, 255, 0.45)";
+    const start = HODO_STOPS[index];
+    const end = HODO_STOPS[Math.min(index + 1, HODO_STOPS.length - 1)];
+    if (start.km === end.km) return start.color;
+    const t = (km - start.km) / (end.km - start.km);
+    const a = parseHexColor(start.color);
+    const b = parseHexColor(end.color);
+    const r = Math.round(a.r + (b.r - a.r) * t);
+    const g = Math.round(a.g + (b.g - a.g) * t);
+    const blue = Math.round(a.b + (b.b - a.b) * t);
+    return `rgb(${r}, ${g}, ${blue})`;
 }
 
+window.Noctilucent = window.Noctilucent || {};
+window.Noctilucent.heightColor = hodoColor;
+
 function buildTrajectory(timeIndex) {
-    const points = [[STATION_LAT, STATION_LON]];
+    const surface = Number.isFinite(active.heights[0]) ? active.heights[0] : 0;
+    const points = [[STATION_LAT, STATION_LON, surface]];
     let lat = STATION_LAT;
     let lon = STATION_LON;
-    let prevZ = active.heights[0];
+    let prevZ = surface;
     for (let heightIndex = 1; heightIndex < active.nH; heightIndex += 1) {
         const z = active.heights[heightIndex];
         const knots = sample(active, "SKNT", heightIndex, timeIndex);
@@ -783,7 +804,7 @@ function buildTrajectory(timeIndex) {
         const metersNorth = v * dt;
         lat += metersNorth / 111320;
         lon += metersEast / (111320 * Math.cos((lat * Math.PI) / 180) || 1);
-        points.push([lat, lon]);
+        points.push([lat, lon, z]);
         prevZ = z;
         if (z > 30000) break;
     }
@@ -797,6 +818,7 @@ function publishTrajectory() {
         time: active.times[selected]
     };
     window.Noctilucent = window.Noctilucent || {};
+    window.Noctilucent.heightColor = hodoColor;
     window.Noctilucent.trajectory = detail;
     window.dispatchEvent(new CustomEvent("noctilucent:trajectory", { detail }));
 }
@@ -942,11 +964,20 @@ function drawHodograph() {
     for (let i = 1; i < vectors.length; i += 1) {
         const a = vectors[i - 1];
         const b = vectors[i];
-        ctx.strokeStyle = hodoColor(b.height);
+        const x0 = toX(a.u);
+        const y0 = toY(a.v);
+        const x1 = toX(b.u);
+        const y1 = toY(b.v);
+        const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+        gradient.addColorStop(0, hodoColor(a.height));
+        gradient.addColorStop(1, hodoColor(b.height));
+        ctx.strokeStyle = gradient;
         ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
         ctx.beginPath();
-        ctx.moveTo(toX(a.u), toY(a.v));
-        ctx.lineTo(toX(b.u), toY(b.v));
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
         ctx.stroke();
     }
     let markedKm = -1;
