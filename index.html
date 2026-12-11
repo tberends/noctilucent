@@ -267,15 +267,14 @@
                     </header>
                     <canvas id="profile" aria-label="Sounding van temperatuur, dauwpunt en parcel"></canvas>
                     <div class="hodo-block">
-                        <h3 class="hodo-title">Hodograaf</h3>
-                        <p class="hodo-note">Windvectoren vanaf het oppervlak, gekleurd per laag.</p>
-                        <canvas id="hodograph" aria-label="Hodograaf van windsnelheid en -richting"></canvas>
-                        <ul class="hodo-legend" aria-hidden="true">
-                            <li><i class="hodo-swatch hodo-0"></i>0–1 km</li>
-                            <li><i class="hodo-swatch hodo-1"></i>1–3 km</li>
-                            <li><i class="hodo-swatch hodo-3"></i>3–6 km</li>
-                            <li><i class="hodo-swatch hodo-6"></i>6–12 km</li>
-                        </ul>
+                        <h3 class="hodo-title">Hodogram</h3>
+                        <p class="hodo-note">Windvectoren vanaf het oppervlak, continu gekleurd naar hoogte.</p>
+                        <canvas id="hodograph" aria-label="Hodogram van windsnelheid en -richting"></canvas>
+                        <div class="hodo-legend" aria-hidden="true">
+                            <span>0 km</span>
+                            <i class="hodo-gradient"></i>
+                            <span>12 km</span>
+                        </div>
                     </div>
                     <dl class="profile-meta" id="profile-meta"></dl>
                 </aside>
@@ -303,7 +302,7 @@
                     </div>
                     <div id="launch-map" class="launch-map" role="region" aria-label="Kaart van DWD-station 10113 op Norderney"></div>
                 </div>
-                <p class="map-caption">De ijsblauwe lijn op de kaart is een geschatte drift tijdens de oplating, berekend uit het windprofiel van de geselecteerde sounding (stijgsnelheid circa 5&nbsp;m/s).</p>
+                <p class="map-caption">De lijn op de kaart is een geschatte drift tijdens de oplating, berekend uit het windprofiel van de geselecteerde sounding (stijgsnelheid circa 5&nbsp;m/s). De kleur volgt dezelfde hoogteschaal als het hodogram.</p>
                 <figure class="nlc-figure">
                     <figcaption>Vormen van lichtende nachtwolken (WMO)</figcaption>
                     <img src="app/images/nlc-types.svg" alt="Schets van NLC type I sluiers, type II banden en type III billows" width="520" height="132" decoding="async">

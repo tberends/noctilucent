@@ -4,7 +4,13 @@ import { maplibreGL } from "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.
 // DWD CDC station list and NOAA IGRA2 GMM00010113.
 const station = [53.7123, 7.1519];
 const styleUrl = "https://tiles.openfreemap.org/styles/fiord";
-const attribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const attribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+const pointHeight = (point) => {
+    if (Array.isArray(point) && Number.isFinite(point[2])) return point[2];
+    if (point && Number.isFinite(point.alt)) return point.alt;
+    return 0;
+};
 
 const mapElement = document.getElementById("launch-map");
 if (mapElement) {
@@ -37,22 +43,29 @@ if (mapElement) {
         keyboard: true
     }).addTo(map);
 
-    const trajectory = L.polyline([], {
-        className: "launch-trajectory",
-        color: "#9fd6ff",
-        weight: 2.5,
-        opacity: 0.85,
-        lineCap: "round",
-        lineJoin: "round"
-    }).addTo(map);
+    const trajectory = L.layerGroup().addTo(map);
 
     let fitted = false;
     const showTrajectory = (points) => {
-        if (!points || points.length < 2) {
-            trajectory.setLatLngs([]);
-            return;
+        trajectory.clearLayers();
+        if (!points || points.length < 2) return;
+
+        const colorOf = window.Noctilucent?.heightColor;
+        for (let i = 1; i < points.length; i += 1) {
+            const a = points[i - 1];
+            const b = points[i];
+            const height = (pointHeight(a) + pointHeight(b)) / 2;
+            const color = typeof colorOf === "function" ? colorOf(height) : "#9fd6ff";
+            L.polyline([a, b], {
+                className: "launch-trajectory",
+                color,
+                weight: 2.5,
+                opacity: 0.9,
+                lineCap: "round",
+                lineJoin: "round"
+            }).addTo(trajectory);
         }
-        trajectory.setLatLngs(points);
+
         if (!fitted) {
             const bounds = L.latLngBounds(points);
             if (bounds.isValid()) {
