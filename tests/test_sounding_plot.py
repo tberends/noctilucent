@@ -19,6 +19,7 @@ from src.sounding_plot import (
     _interp_direction,
     _interp_profile,
     _monthly_climate,
+    _time_bin_edges,
     _write_grid,
     export_site,
     find_tropopause,
@@ -182,16 +183,23 @@ def test_export_site_writes_meta_and_bins(archive_paths):
 
     export_site()
 
-    meta_path = archive_paths["web_dir"] / "meta.json"
-    recent = archive_paths["web_dir"] / "recent.bin"
-    archive = archive_paths["web_dir"] / "archive.bin"
+    meta_path = archive_paths["web_dir"] / "norderney-meta.json"
+    recent = archive_paths["web_dir"] / "norderney-recent.bin"
+    year = archive_paths["web_dir"] / "norderney-year.bin"
+    archive = archive_paths["web_dir"] / "norderney-archive.bin"
     assert meta_path.exists()
     assert recent.exists()
+    assert year.exists()
     assert archive.exists()
+    assert not (archive_paths["web_dir"] / "meta.json").exists()
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     assert meta["station"] == "10113"
     assert meta["place"] == "Norderney"
+    assert meta["slug"] == "norderney"
+    assert meta["lat"] == pytest.approx(53.7123)
+    assert meta["recent"]["file"] == "app/data/norderney-recent.bin"
+    assert meta["year"]["file"] == "app/data/norderney-year.bin"
     assert meta["fields"] == FIELDS
     assert len(meta["heights"]) == HEIGHT_COUNT
     assert len(meta["tempClimate"]) == 12
@@ -215,8 +223,10 @@ def test_export_site_writes_meta_and_bins(archive_paths):
         "virtualLifted",
     }
     n_recent = len(meta["recent"]["times"])
+    n_year = len(meta["year"]["times"])
     n_archive = len(meta["archive"]["times"])
     assert recent.stat().st_size == HEIGHT_COUNT * n_recent * len(FIELDS) * 4
+    assert year.stat().st_size == HEIGHT_COUNT * n_year * len(FIELDS) * 4
     assert archive.stat().st_size == HEIGHT_COUNT * n_archive * len(FIELDS) * 4
     assert n_archive <= ARCHIVE_COLUMNS
     assert set(ANOMALY_SOURCES) <= set(FIELDS)
@@ -225,3 +235,65 @@ def test_export_site_writes_meta_and_bins(archive_paths):
 def test_export_site_requires_profiles(archive_paths):
     with pytest.raises(FileNotFoundError):
         export_site()
+
+
+def test_time_bins_keep_a_data_gap_as_empty_columns():
+    # Ten daily soundings, a 20-day hole, ten more: 40 days split into 40 one-day bins.
+    first = np.arange("2024-01-01", "2024-01-11", dtype="datetime64[D]")
+    second = np.arange("2024-01-31", "2024-02-10", dtype="datetime64[D]")
+    times = np.concatenate([first, second]).astype("datetime64[ns]")
+    edges, labels = _time_bin_edges(times, limit=40)
+    assert len(edges) == 39  # span is 39 days
+    assert edges[0] == (0, 1)
+    assert edges[-1][1] == len(times)
+    empty = [i for i, (start, end) in enumerate(edges) if end == start]
+    assert len(empty) == 20  # exactly the missing days 11..30 January
+    # Labels are bin ends on an even 1-day step, last clamped to the final sounding.
+    steps = np.diff(labels).astype("timedelta64[h]").astype(int)
+    assert (steps == 24).all()
+    assert labels[-1] == times[-1]
+
+
+def test_downsample_marks_gap_bins_nan_and_averages_others():
+    times = np.array(
+        ["2024-01-01T00:00", "2024-01-01T12:00", "2024-01-05T00:00"], dtype="datetime64[ns]"
+    )
+    grids = {name: np.array([[1.0, 3.0, 7.0]], dtype=np.float32) for name in CORE_FIELDS}
+    grids["DRCT"] = np.array([[90.0, 90.0, 270.0]], dtype=np.float32)
+    tropopause = np.array([10000.0, 12000.0, 11000.0])
+    labels, reduced, trop = _downsample(times, grids, tropopause, limit=4)
+    assert len(labels) == 4
+    assert reduced["TEMP"][0].tolist()[0] == pytest.approx(2.0)
+    assert np.isnan(reduced["TEMP"][0, 1]) and np.isnan(reduced["TEMP"][0, 2])
+    assert reduced["TEMP"][0, 3] == pytest.approx(7.0)
+    assert trop[0] == pytest.approx(11000.0)
+    assert np.isnan(trop[1])
+
+
+def test_downsample_never_bins_finer_than_one_day():
+    times = np.array(
+        ["2024-01-01T00:00", "2024-01-01T12:00", "2024-01-02T00:00"], dtype="datetime64[ns]"
+    )
+    grids = {name: np.ones((1, 3), dtype=np.float32) for name in CORE_FIELDS}
+    labels, _reduced, _trop = _downsample(times, grids, np.full(3, np.nan), limit=1200)
+    assert len(labels) == 1
+
+
+def test_export_site_uses_station_slug_in_file_names(archive_paths):
+    stamps = pd.to_datetime(["2024-05-01 00:00", "2024-05-02 00:00", "2024-05-03 00:00"])
+    profiles = pd.DataFrame(columns=PROFILE_COLUMNS)
+    station = pd.DataFrame(columns=["time"])
+    for stamp in stamps:
+        profiles, station = append_sounding(
+            profiles, station, make_profile_rows(stamp), make_station_row(stamp, **{"Station number": "06260"})
+        )
+    save_frames(profiles, station, "de_bilt")
+
+    export_site("de_bilt")
+
+    meta = json.loads((archive_paths["web_dir"] / "de_bilt-meta.json").read_text(encoding="utf-8"))
+    assert meta["station"] == "06260"
+    assert meta["place"] == "De Bilt"
+    assert meta["operator"] == "KNMI"
+    assert meta["archive"]["file"] == "app/data/de_bilt-archive.bin"
+    assert not (archive_paths["web_dir"] / "norderney-meta.json").exists()

@@ -16,5 +16,5 @@
   <path d="M74 148 H92" stroke="rgba(159,214,255,0.55)" stroke-width="1.2"/>
   <text x="100" y="50" fill="#e7eef8" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">~80 km · mesopauze / NLC</text>
   <text x="100" y="96" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">~30 km · top van de sonde</text>
-  <text x="100" y="152" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">0 km · Norderney</text>
+  <text x="100" y="152" fill="#93a4c3" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="13">0 km · oppervlak</text>
 </svg>

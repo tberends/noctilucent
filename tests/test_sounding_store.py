@@ -12,7 +12,9 @@ from src.sounding_store import (
     latest_time,
     load_profiles,
     load_station,
+    profiles_path,
     save_frames,
+    station_path,
 )
 from tests.conftest import make_profile_rows, make_station_row
 
@@ -120,3 +122,19 @@ def test_station_deduplicates_on_time(archive_paths):
     loaded = load_station()
     assert len(loaded) == 1
     assert float(loaded.iloc[0]["K index"]) == pytest.approx(2.0)
+
+
+def test_paths_carry_the_station_name(archive_paths):
+    assert profiles_path("de_bilt").name == "de_bilt_profiles.parquet"
+    assert station_path("de_bilt").name == "de_bilt_station.parquet"
+    assert profiles_path().name == "norderney_profiles.parquet"
+    assert profiles_path("de_bilt").parent == archive_paths["data_dir"]
+
+
+def test_stations_are_stored_in_separate_files(archive_paths):
+    stamp = pd.Timestamp("2024-06-15 00:00:00")
+    save_frames(make_profile_rows(stamp), pd.DataFrame([make_station_row(stamp)]), "de_bilt")
+    assert (archive_paths["data_dir"] / "de_bilt_profiles.parquet").exists()
+    assert not archive_paths["profiles"].exists()
+    assert load_station().empty
+    assert len(load_station("de_bilt")) == 1

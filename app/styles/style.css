@@ -125,6 +125,37 @@ button:focus-visible {
     letter-spacing: 0.01em;
 }
 
+.station-switch {
+    display: inline-flex;
+    padding: 0.18rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.station-switch button {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 0.28rem 0.85rem;
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.station-switch button:hover {
+    color: var(--ink);
+}
+
+.station-switch button[aria-pressed="true"] {
+    color: var(--ink);
+    background: rgba(159, 214, 255, 0.16);
+    border-color: rgba(159, 214, 255, 0.55);
+}
+
 .station-line {
     margin: 0;
     color: var(--muted);
@@ -1179,6 +1210,15 @@ button:focus-visible {
 
     .station-line {
         display: none;
+    }
+
+    .brand-name {
+        display: none;
+    }
+
+    .station-switch button {
+        min-height: 2.25rem;
+        padding: 0.3rem 0.7rem;
     }
 
     .hero {

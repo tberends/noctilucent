@@ -1,12 +1,14 @@
 """Read and write the sounding archive as two Parquet tables."""
 
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
+from src.stations import DEFAULT_STATION
+
 DATA_DIR = Path("data")
-PROFILES_PATH = DATA_DIR / "profiles.parquet"
-STATION_PATH = DATA_DIR / "station.parquet"
+# Legacy dict-of-frames archive; only ever existed for Norderney.
 PICKLE_PATH = DATA_DIR / "sounding.pkl"
 
 PROFILE_COLUMNS = [
@@ -31,37 +33,49 @@ MS_TO_KNOTS = 1.943844
 STRING_STATION_COLUMNS = {"Observation time", "Station number"}
 
 
-def load_profiles():
-    if not PROFILES_PATH.exists():
+def profiles_path(slug: str = DEFAULT_STATION) -> Path:
+    """Level table of one station, e.g. data/de_bilt_profiles.parquet."""
+    return DATA_DIR / f"{slug}_profiles.parquet"
+
+
+def station_path(slug: str = DEFAULT_STATION) -> Path:
+    """Per-sounding table (indices) of one station, e.g. data/de_bilt_station.parquet."""
+    return DATA_DIR / f"{slug}_station.parquet"
+
+
+def load_profiles(slug: str = DEFAULT_STATION) -> pd.DataFrame:
+    path = profiles_path(slug)
+    if not path.exists():
         return pd.DataFrame(columns=PROFILE_COLUMNS)
-    frame = pd.read_parquet(PROFILES_PATH)
+    frame = pd.read_parquet(path)
     frame["time"] = pd.to_datetime(frame["time"])
     return frame
 
 
-def load_station():
-    if not STATION_PATH.exists():
+def load_station(slug: str = DEFAULT_STATION) -> pd.DataFrame:
+    path = station_path(slug)
+    if not path.exists():
         return pd.DataFrame(columns=["time"])
-    frame = pd.read_parquet(STATION_PATH)
+    frame = pd.read_parquet(path)
     frame["time"] = pd.to_datetime(frame["time"])
     return frame
 
 
-def latest_time(station=None):
+def latest_time(station: pd.DataFrame | None = None, slug: str = DEFAULT_STATION) -> datetime | None:
     if station is None:
-        station = load_station()
+        station = load_station(slug)
     if station.empty or "time" not in station.columns:
         return None
     return pd.Timestamp(station["time"].max()).to_pydatetime()
 
 
-def save_frames(profiles, station):
+def save_frames(profiles: pd.DataFrame, station: pd.DataFrame, slug: str = DEFAULT_STATION) -> None:
     """Write both tables, replacing the previous files only after a successful write."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     profiles = _prepare_profiles(profiles)
     station = _prepare_station(station)
-    _write_atomic(profiles, PROFILES_PATH)
-    _write_atomic(station, STATION_PATH)
+    _write_atomic(profiles, profiles_path(slug))
+    _write_atomic(station, station_path(slug))
 
 
 def append_sounding(profiles, station, profile_rows, station_row):
