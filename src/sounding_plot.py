@@ -8,11 +8,14 @@ import numpy as np
 import pandas as pd
 
 from src.sounding_store import load_profiles, load_station
+from src.stations import DEFAULT_STATION, Station, get_station
 
 WEB_DIR = Path("app/data")
 HEIGHT_COUNT = 80
 RECENT_DAYS = 60
+YEAR_DAYS = 400
 ARCHIVE_COLUMNS = 1200
+MIN_BIN = np.timedelta64(1, "D")
 FIELDS = [
     "TEMP",
     "SKNT",
@@ -227,19 +230,44 @@ def _median_bins(values, edges):
     return np.asarray(columns, dtype=np.float64)
 
 
-def _downsample(times, grids, tropopause, limit):
-    count = len(times)
-    if count <= limit:
-        return times, grids, tropopause
-    edges = _bin_edges(count, limit)
+def _time_bin_edges(times, limit, min_bin=MIN_BIN):
+    """Equal-width time bins over the series: at most `limit`, each at least `min_bin` wide.
+
+    Returns (index ranges into the sorted `times`, bin end stamps). A bin without
+    soundings gets an empty range, so a data gap stays a gap on the time axis.
+    """
+    times = np.asarray(times, dtype="datetime64[ns]")
+    first = times[0]
+    span = (times[-1] - first).astype(np.int64)
+    hour = int(np.timedelta64(1, "h").astype("timedelta64[ns]").astype(np.int64))
+    # Whole hours keep the bin labels readable; never narrower than `min_bin`.
+    width = max(
+        int(np.ceil(span / limit / hour)) * hour,
+        int(min_bin.astype("timedelta64[ns]").astype(np.int64)),
+    )
+    count = max(1, int(np.ceil(span / width)))
+    boundaries = first + np.arange(count + 1, dtype=np.int64) * np.timedelta64(width, "ns")
+    starts = np.searchsorted(times, boundaries[:-1], side="left")
+    ends = np.searchsorted(times, boundaries[1:], side="left")
+    ends[-1] = len(times)  # the last bin includes the final sounding
+    labels = np.minimum(boundaries[1:], times[-1])
+    return [(int(a), int(b)) for a, b in zip(starts, ends)], labels
+
+
+def _downsample(times, grids, tropopause, limit, min_bin=MIN_BIN):
+    """Average soundings into equal time bins (label = bin end, UTC). Empty bins are NaN.
+
+    The site draws one column per bin, so equal widths keep the time axis linear
+    even when the launch rate changes (De Bilt: 4, 2 and 1 per day) or data is missing.
+    """
+    edges, labels = _time_bin_edges(times, limit, min_bin)
     reduced = {}
     for name, values in grids.items():
         if name == "DRCT":
             reduced[name] = _circular_mean_bins(values, edges)
         else:
             reduced[name] = _nanmean_bins(values, edges)
-    ends = [times[end - 1] for start, end in edges]
-    return np.asarray(ends, dtype="datetime64[ns]"), reduced, _median_bins(tropopause, edges)
+    return labels.astype("datetime64[ns]"), reduced, _median_bins(tropopause, edges)
 
 
 def _write_grid(path, grids):
@@ -310,12 +338,20 @@ def _pack_view(times, grids, tropopause):
     }
 
 
-def export_site():
-    """Write app/data/meta.json, recent.bin and archive.bin from the Parquet archive."""
-    profiles = load_profiles()
-    station = load_station()
+def site_files(slug: str) -> dict[str, str]:
+    """File names under app/data for one station, e.g. de_bilt-meta.json."""
+    return {key: f"{slug}-{key}{'.json' if key == 'meta' else '.bin'}" for key in ("meta", "recent", "year", "archive")}
+
+
+def export_site(station: Station | str | None = None) -> None:
+    """Write app/data/{slug}-meta.json and the recent, year and archive grids for one station."""
+    if station is None:
+        station = DEFAULT_STATION
+    site = station if isinstance(station, Station) else get_station(station)
+    profiles = load_profiles(site.slug)
+    station = load_station(site.slug)
     if profiles.empty:
-        raise FileNotFoundError("Geen profieldata in data/profiles.parquet")
+        raise FileNotFoundError(f"Geen profieldata voor {site.name} in data/{site.slug}_profiles.parquet")
 
     valid = profiles["HGHT"].notna() & profiles["TEMP"].notna()
     frame = profiles.loc[valid].sort_values(["time", "HGHT"])
@@ -341,38 +377,56 @@ def export_site():
     recent_grids = {name: values[:, recent_slice] for name, values in grids.items()}
     recent_tropopause = tropopause[recent_slice]
 
+    year_start = int(np.searchsorted(times, times[-1] - np.timedelta64(YEAR_DAYS, "D"), side="left"))
+    year_slice = slice(year_start, len(times))
+    year_times, year_grids, year_tropopause = _downsample(
+        times[year_slice],
+        {name: values[:, year_slice] for name, values in grids.items()},
+        tropopause[year_slice],
+        YEAR_DAYS,
+    )
+
     archive_times, archive_grids, archive_tropopause = _downsample(
         times, grids, tropopause, ARCHIVE_COLUMNS
     )
 
+    files = site_files(site.slug)
     WEB_DIR.mkdir(parents=True, exist_ok=True)
-    recent_bytes = _write_grid(WEB_DIR / "recent.bin", recent_grids)
-    archive_bytes = _write_grid(WEB_DIR / "archive.bin", archive_grids)
-
-    station_number = "10113"
-    if "Station number" in station.columns and station["Station number"].notna().any():
-        station_number = str(station["Station number"].dropna().iloc[0])
+    recent_bytes = _write_grid(WEB_DIR / files["recent"], recent_grids)
+    year_bytes = _write_grid(WEB_DIR / files["year"], year_grids)
+    archive_bytes = _write_grid(WEB_DIR / files["archive"], archive_grids)
 
     meta = {
-        "station": station_number,
-        "place": "Norderney",
+        "slug": site.slug,
+        "station": site.wmo_id,
+        "place": site.name,
+        "country": site.country,
+        "operator": site.operator,
+        "lat": site.lat,
+        "lon": site.lon,
+        "launchNote": site.launch_note,
         "heights": [round(float(height), 1) for height in heights],
         "fields": FIELDS,
         "tempClimate": _climate_payload(climate),
         "latest": _latest_summary(recent_times, recent_grids, recent_tropopause, station),
         "recent": {
-            "file": "app/data/recent.bin",
+            "file": f"app/data/{files['recent']}",
             **_pack_view(recent_times, recent_grids, recent_tropopause),
         },
+        "year": {
+            "file": f"app/data/{files['year']}",
+            **_pack_view(year_times, year_grids, year_tropopause),
+        },
         "archive": {
-            "file": "app/data/archive.bin",
+            "file": f"app/data/{files['archive']}",
             **_pack_view(archive_times, archive_grids, archive_tropopause),
         },
         "indices": _index_payload(station),
     }
-    (WEB_DIR / "meta.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
+    (WEB_DIR / files["meta"]).write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
     print(
-        f"Export: recent {len(recent_times)} oplatingen ({recent_bytes} bytes), "
+        f"Export {site.name}: recent {len(recent_times)} oplatingen ({recent_bytes} bytes), "
+        f"jaar {len(year_times)} dagen ({year_bytes} bytes), "
         f"archief {len(archive_times)} kolommen ({archive_bytes} bytes)."
     )
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Noctilucent</title>
-    <meta name="description" content="Live radiosondes van DWD-station Norderney (10113): temperatuur, wind, vocht, K-index, CAPE en lifted index tot ongeveer 30 km hoogte.">
+    <meta name="description" content="Live radiosondes van DWD-station Norderney (10113) en KNMI-station De Bilt (06260): temperatuur, wind, vocht, K-index, CAPE en lifted index tot ongeveer 30 km hoogte.">
     <meta name="robots" content="index, follow">
     <meta name="google-site-verification" content="gWkFWwcVlxyh__b0PjoJBeNWQ6DRolh8yq7Qc3s2bqI">
     <meta name="theme-color" content="#070b14">
@@ -24,16 +24,16 @@
     <meta property="og:locale" content="nl_NL">
     <meta property="og:site_name" content="Noctilucent">
     <meta property="og:url" content="https://tberends.github.io/noctilucent/">
-    <meta property="og:title" content="Radiosondes Norderney · Noctilucent">
-    <meta property="og:description" content="Live radiosondes van DWD-station Norderney: temperatuur, wind, vocht en stabiliteit tot ongeveer 30 km hoogte.">
+    <meta property="og:title" content="Radiosondes Norderney en De Bilt · Noctilucent">
+    <meta property="og:description" content="Live radiosondes van Norderney (DWD) en De Bilt (KNMI): temperatuur, wind, vocht en stabiliteit tot ongeveer 30 km hoogte.">
     <meta property="og:image" content="https://tberends.github.io/noctilucent/app/images/og-image.jpg">
     <meta property="og:image:width" content="1280">
     <meta property="og:image:height" content="720">
-    <meta property="og:image:alt" content="Noctilucent — radiosondes van station Norderney">
+    <meta property="og:image:alt" content="Noctilucent — radiosondes van Norderney en De Bilt">
 
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Radiosondes Norderney · Noctilucent">
-    <meta name="twitter:description" content="Live radiosondes van DWD-station Norderney: temperatuur, wind, vocht en stabiliteit tot ongeveer 30 km hoogte.">
+    <meta name="twitter:title" content="Radiosondes Norderney en De Bilt · Noctilucent">
+    <meta name="twitter:description" content="Live radiosondes van Norderney (DWD) en De Bilt (KNMI): temperatuur, wind, vocht en stabiliteit tot ongeveer 30 km hoogte.">
     <meta name="twitter:image" content="https://tberends.github.io/noctilucent/app/images/og-image.jpg">
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -56,29 +56,40 @@
                 "@id": "https://tberends.github.io/noctilucent/#website",
                 "name": "Noctilucent",
                 "url": "https://tberends.github.io/noctilucent/",
-                "description": "Live radiosondes van DWD-station Norderney: temperatuur, wind, vocht en stabiliteit.",
+                "description": "Live radiosondes van Norderney (DWD) en De Bilt (KNMI): temperatuur, wind, vocht en stabiliteit.",
                 "inLanguage": "nl"
             },
             {
                 "@type": "Dataset",
                 "@id": "https://tberends.github.io/noctilucent/#dataset",
-                "name": "Radiosondes DWD-station Norderney (10113)",
+                "name": "Radiosondes DWD-station Norderney (10113) en KNMI-station De Bilt (06260)",
                 "description": "Atmosferische soundings met temperatuur, vocht, wind, K-index, CAPE en lifted index van het oppervlak tot ongeveer 30 km.",
                 "url": "https://tberends.github.io/noctilucent/",
-                "keywords": ["radiosonde", "Norderney", "sounding", "DWD", "atmosfeer", "K-index", "CAPE"],
+                "keywords": ["radiosonde", "Norderney", "De Bilt", "sounding", "DWD", "KNMI", "atmosfeer", "K-index", "CAPE"],
                 "creator": {
                     "@type": "Organization",
                     "name": "Noctilucent"
                 },
-                "spatialCoverage": {
-                    "@type": "Place",
-                    "name": "Norderney, Duitsland",
-                    "geo": {
-                        "@type": "GeoCoordinates",
-                        "latitude": 53.712,
-                        "longitude": 7.152
+                "spatialCoverage": [
+                    {
+                        "@type": "Place",
+                        "name": "Norderney, Duitsland",
+                        "geo": {
+                            "@type": "GeoCoordinates",
+                            "latitude": 53.712,
+                            "longitude": 7.152
+                        }
+                    },
+                    {
+                        "@type": "Place",
+                        "name": "De Bilt, Nederland",
+                        "geo": {
+                            "@type": "GeoCoordinates",
+                            "latitude": 52.100,
+                            "longitude": 5.183
+                        }
                     }
-                },
+                ],
                 "isAccessibleForFree": true,
                 "license": "https://github.com/tberends/noctilucent/blob/main/LICENSE"
             }
@@ -92,6 +103,10 @@
             <img class="brand-mark" src="app/images/favicon.svg" alt="" width="32" height="32" decoding="async">
             <span class="brand-name">Noctilucent</span>
         </a>
+        <div class="station-switch" role="group" aria-label="Locatie">
+            <button type="button" data-station="norderney" aria-pressed="true">Norderney</button>
+            <button type="button" data-station="de_bilt" aria-pressed="false">De Bilt</button>
+        </div>
         <p class="station-line">
             <span id="station-label">Norderney</span>
             <time id="latest-time">laden</time>
@@ -113,8 +128,8 @@
             </div>
             <div class="wrap hero-copy">
                 <p class="eyebrow" id="hero-place">Station 10113</p>
-                <h1 class="hero-title">Radiosondes Norderney</h1>
-                <p class="hero-lead">Temperatuur, wind en vocht van het oppervlak tot ongeveer 30&nbsp;km.</p>
+                <h1 class="hero-title" id="hero-title">Radiosondes Norderney</h1>
+                <p class="hero-lead">Temperatuur, wind en vocht van het oppervlak tot de top van de sonde.</p>
                 <img class="hero-balloon" src="app/images/hero-balloon.svg" alt="" width="64" height="96" decoding="async" aria-hidden="true">
                 <dl class="stats">
                     <div>
@@ -291,7 +306,7 @@
                 <div class="explain">
                     <div class="explain-copy">
                         <h2>Toelichting</h2>
-                        <p>
+                        <p id="launch-note">
                             De ballonnen vertrekken van DWD-station 10113 op Norderney, om 00:00 en 12:00 UTC,
                             en af en toe om 06:00 of 18:00. Een oplating geeft temperatuur, vocht en wind
                             van het oppervlak tot de top van de sonde, meestal rond 30 km.
@@ -354,7 +369,7 @@
         <section class="wrap about" id="over">
             <header class="about-head">
                 <h2 class="about-title">Team</h2>
-                <p class="about-lead">Radiosondes van DWD-station 10113 op Norderney, met een klein team erachter.</p>
+                <p class="about-lead">Radiosondes van DWD-station 10113 op Norderney en KNMI-station 06260 in De Bilt, met een klein team erachter.</p>
             </header>
             <ul class="team">
                 <li class="team-member">
@@ -412,7 +427,7 @@
 
     <footer class="site-footer">
         <div class="wrap footer-row">
-            <p>© 2026 Noctilucent. Radiosondes van Deutscher Wetterdienst, station Norderney.</p>
+            <p>© 2026 Noctilucent. Radiosondes van Deutscher Wetterdienst (Norderney) en KNMI (De Bilt), via University of Wyoming.</p>
             <img class="footer-mark" src="app/images/favicon.svg" alt="" width="28" height="28" decoding="async">
         </div>
     </footer>

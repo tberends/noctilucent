@@ -128,13 +128,19 @@ const SCALES = {
 const PERIODS = {
     "14d": { source: "recent", days: 14 },
     "60d": { source: "recent", days: 60 },
-    "1y": { source: "archive", days: 365 },
+    "1y": { source: "year", days: 365 },
     all: { source: "archive", days: null }
 };
 
+const STATIONS = ["norderney", "de_bilt"];
+const DEFAULT_STATION = "norderney";
+
 let meta = null;
 let recent = null;
+let year = null;
 let archive = null;
+let currentStation = DEFAULT_STATION;
+let loadToken = 0;
 let active = null;
 let t0 = 0;
 let t1 = 0;
@@ -219,14 +225,14 @@ function paintScale(id, scale) {
     host.innerHTML = `<span>${formatNum(scale.min, 0)}</span><i style="background:linear-gradient(90deg, ${gradient})"></i><span>${formatNum(scale.max, 0)} ${scale.unit}</span>`;
 }
 
-async function loadView(key) {
-    const spec = meta[key];
+async function loadView(key, source = meta) {
+    const spec = source[key];
     const response = await fetch(spec.file);
     if (!response.ok) throw new Error(spec.file);
     const buffer = await response.arrayBuffer();
-    const nH = meta.heights.length;
+    const nH = source.heights.length;
     const nT = spec.times.length;
-    const fieldCount = (meta.fields && meta.fields.length) || FIELD_COUNT;
+    const fieldCount = (source.fields && source.fields.length) || FIELD_COUNT;
     if (buffer.byteLength !== fieldCount * nH * nT * 4) {
         throw new Error(`Onverwachte grootte van ${spec.file}`);
     }
@@ -236,7 +242,7 @@ async function loadView(key) {
         nH,
         nT,
         buffer,
-        heights: meta.heights
+        heights: source.heights
     };
 }
 
@@ -665,8 +671,9 @@ function drawCape() {
     });
 }
 
-const STATION_LAT = 53.7123;
-const STATION_LON = 7.1519;
+// Launch site of the loaded station; set from meta.json in loadStation().
+let stationLat = 53.7123;
+let stationLon = 7.1519;
 const ASCENT_MPS = 5;
 const HODO_STOPS = [
     { km: 0, color: "#e7a08a" },
@@ -787,9 +794,9 @@ window.Noctilucent.heightColor = hodoColor;
 
 function buildTrajectory(timeIndex) {
     const surface = Number.isFinite(active.heights[0]) ? active.heights[0] : 0;
-    const points = [[STATION_LAT, STATION_LON, surface]];
-    let lat = STATION_LAT;
-    let lon = STATION_LON;
+    const points = [[stationLat, stationLon, surface]];
+    let lat = stationLat;
+    let lon = stationLon;
     let prevZ = surface;
     for (let heightIndex = 1; heightIndex < active.nH; heightIndex += 1) {
         const z = active.heights[heightIndex];
@@ -1364,7 +1371,10 @@ function heightFromCanvas(canvas, clientY) {
 function fillHero() {
     const latest = meta.latest;
     document.getElementById("station-label").textContent = `${meta.place} · ${meta.station}`;
-    document.getElementById("hero-place").textContent = `Station ${meta.station}, ${meta.place}`;
+    document.getElementById("hero-place").textContent = `Station ${meta.station} · ${meta.operator}, ${meta.place}`;
+    document.getElementById("hero-title").textContent = `Radiosondes ${meta.place}`;
+    const note = document.getElementById("launch-note");
+    if (note && meta.launchNote) note.textContent = meta.launchNote;
     const time = document.getElementById("latest-time");
     time.dateTime = latest.time;
     time.textContent = formatStamp(Date.parse(latest.time));
@@ -1386,16 +1396,28 @@ function fillHero() {
 
 async function applyPeriod(id) {
     const period = PERIODS[id];
+    const token = loadToken;
     activePeriod = id;
     document.querySelectorAll("[data-period]").forEach((button) => {
         button.setAttribute("aria-pressed", button.dataset.period === id ? "true" : "false");
     });
     if (period.source === "archive" && !archive) {
         document.getElementById("status").textContent = "Archief laden…";
-        archive = await loadView("archive");
+        const view = await loadView("archive");
+        if (token !== loadToken) return;
+        archive = view;
         document.getElementById("status").textContent = "";
     }
-    active = period.source === "recent" ? recent : archive;
+    if (period.source === "year" && !year) {
+        document.getElementById("status").textContent = "Jaaroverzicht laden…";
+        const view = await loadView("year");
+        if (token !== loadToken) return;
+        year = view;
+        document.getElementById("status").textContent = "";
+    }
+    if (period.source === "recent") active = recent;
+    else if (period.source === "year") active = year;
+    else active = archive;
     const end = active.times[active.times.length - 1];
     const startMs = period.days == null ? active.times[0] : end - period.days * DAY;
     let start = active.times.findIndex((time) => time >= startMs);
@@ -1616,14 +1638,72 @@ function showError(error) {
     document.getElementById("status").textContent = "De meetgegevens zijn niet geladen.";
 }
 
-async function start() {
-    const response = await fetch("app/data/meta.json");
-    if (!response.ok) throw new Error("meta.json");
-    meta = await response.json();
+function stationFromUrl() {
+    const slug = new URLSearchParams(window.location.search).get("station");
+    return STATIONS.includes(slug) ? slug : DEFAULT_STATION;
+}
+
+function markStation(slug) {
+    document.querySelectorAll("[data-station]").forEach((button) => {
+        button.setAttribute("aria-pressed", button.dataset.station === slug ? "true" : "false");
+    });
+}
+
+function rememberStation(slug) {
+    const url = new URL(window.location.href);
+    if (slug === DEFAULT_STATION) url.searchParams.delete("station");
+    else url.searchParams.set("station", slug);
+    window.history.replaceState(null, "", url);
+}
+
+async function loadStation(slug) {
+    const token = ++loadToken;
+    markStation(slug);
+    const status = document.getElementById("status");
+    status.textContent = "Meetgegevens laden…";
+    const response = await fetch(`app/data/${slug}-meta.json`);
+    if (!response.ok) throw new Error(`${slug}-meta.json`);
+    const nextMeta = await response.json();
+    const nextRecent = await loadView("recent", nextMeta);
+    if (token !== loadToken) return;
+    meta = nextMeta;
+    recent = nextRecent;
+    year = null;
+    archive = null;
+    currentStation = slug;
+    stationLat = Number.isFinite(meta.lat) ? meta.lat : stationLat;
+    stationLon = Number.isFinite(meta.lon) ? meta.lon : stationLon;
     fillHero();
-    recent = await loadView("recent");
+    const detail = { slug, name: meta.place, station: meta.station, operator: meta.operator, lat: stationLat, lon: stationLon };
+    window.Noctilucent = window.Noctilucent || {};
+    window.Noctilucent.station = detail;
+    window.dispatchEvent(new CustomEvent("noctilucent:station", { detail }));
+    status.textContent = "";
+    await applyPeriod(activePeriod);
+}
+
+function bindStations() {
+    document.querySelectorAll("[data-station]").forEach((button) => {
+        button.addEventListener("click", () => {
+            const slug = button.dataset.station;
+            if (slug === currentStation && meta) return;
+            rememberStation(slug);
+            loadStation(slug).catch((error) => {
+                // Keep the toggle and URL in step with the data that is still on screen.
+                markStation(currentStation);
+                rememberStation(currentStation);
+                showError(error);
+                const name = button.textContent.trim();
+                document.getElementById("status").textContent = `De meetgegevens van ${name} zijn niet geladen.`;
+            });
+        });
+    });
+}
+
+async function start() {
+    bindStations();
     bindCharts();
-    await applyPeriod("60d");
+    await loadStation(stationFromUrl());
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
             if (active) drawFields();

@@ -1,8 +1,9 @@
 import * as L from "leaflet";
 import { maplibreGL } from "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.mjs";
 
-// DWD CDC station list and NOAA IGRA2 GMM00010113.
-const station = [53.7123, 7.1519];
+// Default until atmosphere.js announces the loaded station (DWD CDC / NOAA IGRA2 GMM00010113).
+const initial = window.Noctilucent?.station;
+let station = initial ? [initial.lat, initial.lon] : [53.7123, 7.1519];
 const styleUrl = "https://tiles.openfreemap.org/styles/fiord";
 const attribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
@@ -37,9 +38,12 @@ if (mapElement) {
         iconAnchor: [7, 7]
     });
 
-    L.marker(station, {
+    const markerTitle = (detail) => detail
+        ? `${detail.operator}-station ${detail.station}, ${detail.name}`
+        : "DWD-station 10113, Norderney";
+    const marker = L.marker(station, {
         icon,
-        title: "DWD-station 10113, Norderney",
+        title: markerTitle(initial),
         keyboard: true
     }).addTo(map);
 
@@ -77,6 +81,28 @@ if (mapElement) {
             }
         }
     };
+
+    const showStation = (detail) => {
+        if (!detail || !Number.isFinite(detail.lat) || !Number.isFinite(detail.lon)) return;
+        station = [detail.lat, detail.lon];
+        marker.setLatLng(station);
+        const title = markerTitle(detail);
+        const markerElement = marker.getElement();
+        if (markerElement) {
+            markerElement.title = title;
+            markerElement.setAttribute("aria-label", title);
+        }
+        mapElement.setAttribute("aria-label", `Kaart van ${title}`);
+        trajectory.clearLayers();
+        fitted = false;
+        map.setView(station, 8, { animate: !reduceMotion });
+    };
+
+    window.addEventListener("noctilucent:station", (event) => {
+        showStation(event.detail);
+    });
+    // The station may have loaded before this module ran.
+    if (window.Noctilucent?.station) showStation(window.Noctilucent.station);
 
     window.addEventListener("noctilucent:trajectory", (event) => {
         showTrajectory(event.detail?.points || []);

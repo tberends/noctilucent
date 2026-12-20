@@ -4,9 +4,9 @@
 
 # Noctilucent
 
-Statische site met radiosondes van DWD-station Norderney (10113). De pagina toont temperatuur, wind, vocht, potentiële temperatuur, K-index, CAPE en lifted index tegen hoogte en tijd.
+Statische site met radiosondes van DWD-station Norderney (10113) en KNMI-station De Bilt (06260). De pagina toont temperatuur, wind, vocht, potentiële temperatuur, K-index, CAPE en lifted index tegen hoogte en tijd. Bovenaan kies je de locatie; Norderney is de standaard, `?station=de_bilt` opent direct De Bilt.
 
-Bron: University of Wyoming Atmospheric Soundings, product FM35. Meestal twee oplatingen per dag (00:00 en 12:00 UTC), soms ook 06:00 of 18:00. De sonde bereikt doorgaans ongeveer 30 km.
+Bron voor beide stations: University of Wyoming Atmospheric Soundings, product FM35.
 
 ## Vereisten
 
@@ -25,36 +25,46 @@ Voor ontwikkeling (pytest en HTTP-mocks):
 pip install -e ".[dev]"
 ```
 
-Het archief staat in `data/profiles.parquet` (niveaus) en `data/station.parquet` (stationsindices).
+Het archief staat per locatie in `data/<station>_profiles.parquet` (niveaus) en `data/<station>_station.parquet` (indices per oplating), met `<station>` = `norderney` of `de_bilt`. De stations zelf staan in `src/stations.py`.
 
 ## Gebruik
 
-Nieuwe oplatingen ophalen en de pagina vernieuwen:
+Nieuwe oplatingen voor alle stations ophalen en de pagina vernieuwen (een fout bij het ene station blokkeert het andere niet):
 
 ```bash
 python main.py
 ```
 
-Alleen de exportbestanden voor de site schrijven:
+Alleen de exportbestanden voor één station schrijven:
 
 ```bash
-python src/sounding_plot.py
+python -c "from src.sounding_plot import export_site; export_site('de_bilt')"
 ```
 
-Dat levert `app/data/meta.json`, `app/data/recent.bin` en `app/data/archive.bin`. De browser tekent die bestanden in `index.html`.
+Per station levert dat `app/data/<station>-meta.json`, `<station>-recent.bin` (laatste 60 dagen, losse oplatingen), `<station>-year.bin` (laatste 400 dagen, daggemiddelden) en `<station>-archive.bin` (hele reeks in maximaal 1.200 gelijke tijdvakken; een vak zonder oplating blijft leeg, zodat gaten zichtbaar blijven). De browser tekent die bestanden in `index.html`.
 
-Historische gaten vullen (optioneel):
+Historie ophalen of gaten vullen. Standaard begint dit bij de eerste oplating van het station in de Wyoming-inventaris; bestaande tijden worden overgeslagen en er wordt elke 20 oplatingen opgeslagen, dus een onderbroken run kan gewoon opnieuw worden gestart:
 
 ```bash
-python src/sounding_scraper.py --historical
+python -m src.sounding_scraper --station de_bilt --historical
+python -m src.sounding_scraper --station norderney --historical --start 2011-06-01 --end 2015-01-01
 ```
+
+Met `--historical` gaan de jaarinventarissen en de oplatingen over meerdere gelijktijdige verzoeken (`--workers`, standaard 4, maximaal 8). Alleen de hoofdthread schrijft het archief; nieuwe oplatingen worden gebufferd en elke 20 stuks weggeschreven, en bij Ctrl-C wordt de buffer eerst opgeslagen. Een oplating die na alle HTTP-pogingen nog faalt, wordt overgeslagen en gemeld; draai hetzelfde commando opnieuw om die alsnog op te halen. Houd het aantal workers bescheiden: weather.uwyo.edu is een universiteitsserver en antwoordt bij drukte met HTTP 503.
+
+De volledige De Bilt-historie is ongeveer 46.000 oplatingen. Draai dit lokaal, niet in GitHub Actions.
 
 Tijdstempels controleren of corrupte oplatingen verwijderen:
 
 ```bash
-python src/clean_data.py
-python src/clean_data.py --clean --backup
+python -m src.clean_data --station de_bilt
+python -m src.clean_data --station norderney --clean --backup
+python -m src.clean_data --station de_bilt --verify-inventory
 ```
+
+De controle maakt onderscheid tussen fouten en waarschuwingen. Alleen fouten worden met `--clean` verwijderd: een ontbrekende of onleesbare `Observation time`, of een `Observation time` die afwijkt van de opgeslagen tijd. Met `--verify-inventory` komen daar oplatingen bij die niet (meer) in de Wyoming-inventaris staan; dat kost ongeveer 50 seconden per jaar. Een jaar waarvoor de inventaris leeg terugkomt, wordt overgeslagen in plaats van leeggemaakt.
+
+Gaten van een week of langer en oplatingen op andere uren dan 00, 06, 12 of 18 UTC zijn waarschuwingen. Ze komen in het rapport, maar worden nooit verwijderd: elke opgeslagen tijd komt uit de inventaris, dus een gat (zoals De Bilt 2014–2024) of een oplating om 03 UTC is wat de bron bevat.
 
 ## Testen
 
@@ -71,7 +81,7 @@ Fixtures staan in `tests/fixtures/` (ingekorte FM35-HTML van station 10113). `.g
 
 `.github/workflows/python-cron.yml` draait dagelijks om 17:00 UTC (GitHub start de run vaak later) en kan handmatig worden gestart. De job roept `main.py` aan, commit gewijzigde Parquet- en `app/data`-bestanden en pusht naar `main`.
 
-`scrape_sounding` begint bij de laatste opgeslagen oplating en haalt alle latere FM35-tijdstippen uit de Wyoming-inventaris. Als een eerdere run faalde (bijvoorbeeld HTTP 503), vult de volgende geslaagde run die achterstand in één keer aan.
+`scrape_sounding` begint per station bij de laatste opgeslagen oplating en haalt alle latere FM35-tijdstippen uit de Wyoming-inventaris. Als een eerdere run faalde (bijvoorbeeld HTTP 503), vult de volgende geslaagde run die achterstand in één keer aan.
 
 ## Projectstructuur
 
@@ -80,15 +90,18 @@ noctilucent/
 ├── main.py                 # scrape + export
 ├── index.html              # GitHub Pages-ingang
 ├── src/
+│   ├── stations.py         # Norderney en De Bilt: id, coördinaten, beginjaar
 │   ├── sounding_scraper.py # Wyoming FM35 ophalen
 │   ├── sounding_store.py   # Parquet lezen en schrijven
 │   ├── sounding_plot.py    # export naar app/data
 │   └── clean_data.py       # tijdstempelcontrole
 ├── data/
-│   ├── profiles.parquet
-│   └── station.parquet
+│   ├── norderney_profiles.parquet
+│   ├── norderney_station.parquet
+│   ├── de_bilt_profiles.parquet
+│   └── de_bilt_station.parquet
 ├── app/
-│   ├── data/               # meta.json, recent.bin, archive.bin
+│   ├── data/               # <station>-meta.json, -recent/-year/-archive.bin
 │   ├── scripts/
 │   ├── styles/
 │   └── images/
@@ -107,11 +120,18 @@ Paden in `index.html` zijn relatief, zodat de site zowel op de root als onder `/
 
 ## Data
 
-| Onderdeel | Waarde |
-|---|---|
-| Station | Norderney, DWD 10113 |
-| Frequentie | 00:00 en 12:00 UTC (soms 06:00 of 18:00) |
-| Profiel | oppervlak tot ongeveer 30 km |
-| Indices | onder meer K-index, CAPE/MUCAPE, lifted index |
+Beschikbaarheid in de Wyoming-inventaris (FM35), gecontroleerd in december 2026:
+
+| | Norderney (DWD 10113) | De Bilt (KNMI 06260) |
+|---|---|---|
+| Eerste oplating | 21 juni 2011 | 1 januari 1973 |
+| Gaten | geen grote | 4 november 2014 t/m 21 oktober 2024 |
+| Frequentie | 00:00 en 12:00 UTC (soms 06:00 of 18:00) | 1973–74 2×, 1975–2001 4×, 2003–2012 2× per dag; sinds 2013 meestal 1× (00:00 UTC) |
+| Profiel | oppervlak tot ongeveer 30 km | tot 23–27 km; sinds oktober 2024 tot 100 hPa (ongeveer 16 km) |
+| Indices | K-index, MUCAPE, (virtuele) lifted index | idem |
+
+Voor De Bilt staat sinds 2018 ook een BUFR-product met profielen tot circa 30 km in de bron. Dat wordt bewust niet gebruikt: de site houdt beide stations op hetzelfde FM35-product.
+
+Klimatologie en anomalieën worden per station over de volledige reeks berekend. Voor De Bilt is dat 1973–heden (met de trend erin), en boven 16 km alleen 1973–2014.
 
 De oudere oppervlakte-CAPE en lifted index lopen tot 26 juni 2026. Daarna volgen MUCAPE en de virtuele lifted index uit de FM35-interface.

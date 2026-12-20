@@ -27,32 +27,23 @@ def inventory_html(fixtures_dir):
 
 @pytest.fixture
 def archive_paths(tmp_path, monkeypatch):
-    """Point sounding_store paths at a temporary data directory."""
-    import src.sounding_store as store
-    import src.sounding_scraper as scraper
-    import src.clean_data as clean
+    """Point the archive and web export at a temporary directory (Norderney file names)."""
     import src.sounding_plot as plot
+    import src.sounding_store as store
 
     data_dir = tmp_path / "data"
     data_dir.mkdir()
-    profiles_path = data_dir / "profiles.parquet"
-    station_path = data_dir / "station.parquet"
-    pickle_path = data_dir / "sounding.pkl"
-
-    for module in (store, scraper, clean):
-        monkeypatch.setattr(module, "DATA_DIR", data_dir, raising=False)
-        monkeypatch.setattr(module, "PROFILES_PATH", profiles_path, raising=False)
-        monkeypatch.setattr(module, "STATION_PATH", station_path, raising=False)
-        monkeypatch.setattr(module, "PICKLE_PATH", pickle_path, raising=False)
+    monkeypatch.setattr(store, "DATA_DIR", data_dir)
+    monkeypatch.setattr(store, "PICKLE_PATH", data_dir / "sounding.pkl")
 
     web_dir = tmp_path / "app" / "data"
     monkeypatch.setattr(plot, "WEB_DIR", web_dir)
 
     return {
         "data_dir": data_dir,
-        "profiles": profiles_path,
-        "station": station_path,
-        "pickle": pickle_path,
+        "profiles": data_dir / "norderney_profiles.parquet",
+        "station": data_dir / "norderney_station.parquet",
+        "pickle": data_dir / "sounding.pkl",
         "web_dir": web_dir,
     }
 

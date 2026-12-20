@@ -24,8 +24,10 @@ from src.sounding_store import MS_TO_KNOTS, PROFILE_VALUE_COLUMNS
 @pytest.fixture(autouse=True)
 def reset_ssl_verify():
     sounding_scraper._ssl_verify = True
+    sounding_scraper._gate_until = 0.0
     yield
     sounding_scraper._ssl_verify = True
+    sounding_scraper._gate_until = 0.0
 
 
 def test_sounding_url_encodes_datetime_and_product():
@@ -172,3 +174,166 @@ def test_fetch_sounding_returns_none_when_server_has_no_slot():
     url = sounding_url(when, "10113", "TEXT:LIST")
     responses.add(responses.GET, url, status=400)
     assert fetch_sounding(when) is None
+
+
+def test_historical_scrape_starts_at_station_history_and_skips_stored(archive_paths):
+    from src.stations import get_station
+    from tests.conftest import make_profile_rows, make_station_row
+
+    site = get_station("de_bilt")
+    stored = datetime(1973, 1, 1, 12, 0)
+    sounding_scraper.save_frames(
+        make_profile_rows(pd.Timestamp(stored)),
+        pd.DataFrame([make_station_row(pd.Timestamp(stored), **{"Station number": "06260"})]),
+        site.slug,
+    )
+    years = []
+
+    def fake_inventory(year, station_number):
+        assert station_number == "06260"
+        years.append(year)
+        return [stored, datetime(year, 1, 2, 0, 0)] if year == 1973 else []
+
+    def fake_fetch(when, station_number):
+        stamp = pd.Timestamp(when)
+        return make_profile_rows(stamp), make_station_row(stamp, **{"Station number": station_number})
+
+    with patch.object(sounding_scraper, "inventory_times", side_effect=fake_inventory), patch.object(
+        sounding_scraper, "fetch_sounding", side_effect=fake_fetch
+    ) as fetch, patch("src.sounding_scraper.time.sleep"):
+        sounding_scraper.scrape_historical_data(site, end_date=datetime(1975, 1, 1))
+
+    assert years == [1973, 1974, 1975]
+    fetch.assert_called_once_with(datetime(1973, 1, 2, 0, 0), "06260")
+    saved = sounding_scraper.load_station("de_bilt")
+    assert len(saved) == 2
+    assert not archive_paths["station"].exists()  # Norderney untouched
+
+
+def test_cli_accepts_station_and_start():
+    args = sounding_scraper._parse_args(["--station", "de_bilt", "--historical", "--start", "2026-12-01"])
+    assert args.station == "de_bilt"
+    assert args.historical
+    assert args.start == datetime(2026, 12, 1)
+
+
+def test_parallel_backfill_stores_results_and_defers_server_failures(archive_paths):
+    from src.stations import get_station
+    from tests.conftest import make_profile_rows, make_station_row
+
+    site = get_station("de_bilt")
+    slots = [datetime(1980, 1, day, 0, 0) for day in range(1, 11)]
+    broken = slots[3]
+    empty = slots[7]
+
+    def fake_inventory(year, station_number):
+        return slots if year == 1980 else []
+
+    def fake_fetch(when, station_number):
+        if when == broken:
+            raise FetchError("HTTP 503")
+        if when == empty:
+            return None
+        stamp = pd.Timestamp(when)
+        return make_profile_rows(stamp), make_station_row(stamp, **{"Station number": station_number})
+
+    saves = []
+    real_save = sounding_scraper.save_frames
+
+    def counting_save(profiles, station, slug):
+        saves.append(len(station))
+        real_save(profiles, station, slug)
+
+    with patch.object(sounding_scraper, "inventory_times", side_effect=fake_inventory), patch.object(
+        sounding_scraper, "fetch_sounding", side_effect=fake_fetch
+    ), patch.object(sounding_scraper, "save_frames", side_effect=counting_save), patch(
+        "src.sounding_scraper.time.sleep"
+    ):
+        sounding_scraper.scrape_historical_data(
+            site, datetime(1980, 1, 1), datetime(1981, 1, 1), save_interval=3, workers=3
+        )
+
+    stored = sounding_scraper.load_station("de_bilt")
+    assert sorted(stored["time"].dt.to_pydatetime()) == [s for s in slots if s not in (broken, empty)]
+    assert saves[:2] == [3, 6]  # intermediate saves every 3 soundings, buffered in between
+    assert saves[-1] == 8
+    assert not archive_paths["station"].exists()
+
+
+def test_parallel_backfill_resumes_with_only_missing_slots(archive_paths):
+    from src.stations import get_station
+    from tests.conftest import make_profile_rows, make_station_row
+
+    site = get_station("de_bilt")
+    slots = [datetime(1980, 1, day, 0, 0) for day in range(1, 5)]
+    first = pd.Timestamp(slots[0])
+    sounding_scraper.save_frames(make_profile_rows(first), pd.DataFrame([make_station_row(first)]), site.slug)
+
+    def fake_fetch(when, station_number):
+        stamp = pd.Timestamp(when)
+        return make_profile_rows(stamp), make_station_row(stamp)
+
+    with patch.object(sounding_scraper, "inventory_times", return_value=slots), patch.object(
+        sounding_scraper, "fetch_sounding", side_effect=fake_fetch
+    ) as fetch, patch("src.sounding_scraper.time.sleep"):
+        sounding_scraper.scrape_historical_data(site, datetime(1980, 1, 1), datetime(1980, 12, 31), workers=4)
+
+    assert sorted(call.args[0] for call in fetch.call_args_list) == slots[1:]
+    assert len(sounding_scraper.load_station("de_bilt")) == 4
+
+
+def test_cli_workers_default_and_override():
+    assert sounding_scraper._parse_args([]).workers == sounding_scraper.DEFAULT_WORKERS
+    assert sounding_scraper._parse_args(["--workers", "6"]).workers == 6
+
+
+@responses.activate
+def test_shared_backoff_holds_other_requests_after_a_server_error():
+    url = "https://weather.uwyo.edu/wsgi/sounding?gate=1"
+    responses.add(responses.GET, url, status=503)
+    responses.add(responses.GET, url, body="payload", status=200)
+    clock = {"now": 100.0}
+    sleeps = []
+
+    def fake_sleep(seconds):
+        sleeps.append(seconds)
+        clock["now"] += seconds
+
+    with patch("src.sounding_scraper.time.monotonic", side_effect=lambda: clock["now"]), patch(
+        "src.sounding_scraper.time.sleep", side_effect=fake_sleep
+    ):
+        with sounding_scraper.shared_backoff():
+            assert http_get(url, attempts=2) == "payload"
+            # The failing request closed the gate for 5 s and waited it out itself,
+            # so the retry found the gate open again.
+            assert sleeps == [5]
+            sounding_scraper._close_gate(7)
+            sounding_scraper._wait_for_gate()
+            assert sleeps == [5, 7]
+    # Outside a parallel run the gate is inert.
+    sounding_scraper._close_gate(30)
+    sounding_scraper._wait_for_gate()
+
+
+def test_deferred_slots_get_one_sequential_retry(archive_paths):
+    from src.stations import get_station
+    from tests.conftest import make_profile_rows, make_station_row
+
+    site = get_station("de_bilt")
+    slots = [datetime(1980, 1, day, 0, 0) for day in range(1, 5)]
+    calls = {}
+
+    def flaky_fetch(when, station_number):
+        calls[when] = calls.get(when, 0) + 1
+        if when == slots[2] and calls[when] == 1:
+            raise FetchError("HTTP 503")
+        stamp = pd.Timestamp(when)
+        return make_profile_rows(stamp), make_station_row(stamp)
+
+    with patch.object(sounding_scraper, "inventory_times", return_value=slots), patch.object(
+        sounding_scraper, "fetch_sounding", side_effect=flaky_fetch
+    ), patch("src.sounding_scraper.time.sleep"):
+        sounding_scraper.scrape_historical_data(site, datetime(1980, 1, 1), datetime(1980, 12, 31), workers=2)
+
+    assert calls[slots[2]] == 2
+    assert len(sounding_scraper.load_station("de_bilt")) == 4
