@@ -21,6 +21,10 @@ dev = [
     "pytest>=8",
     "responses>=0.25",
 ]
+# Only for src/ground_texture.py, which is run by hand.
+ground = [
+    "pillow",
+]
 
 [tool.setuptools.packages.find]
 include = ["src*"]

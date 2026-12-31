@@ -4,7 +4,7 @@
 
 # Noctilucent
 
-Statische site met radiosondes van DWD-station Norderney (10113) en KNMI-station De Bilt (06260). De pagina toont temperatuur, wind, vocht, potentiële temperatuur, K-index, CAPE en lifted index tegen hoogte en tijd. Bovenaan kies je de locatie; Norderney is de standaard, `?station=de_bilt` opent direct De Bilt.
+Statische site met radiosondes van DWD-station Norderney (10113) en KNMI-station De Bilt (06260). De pagina toont temperatuur, wind, vocht, potentiële temperatuur, K-index, CAPE en lifted index tegen hoogte en tijd. Bovenaan kies je de locatie; Norderney is de standaard, `?station=de_bilt` opent direct De Bilt. Het paneel "Trajectorie" laat zien hoe de ballon tijdens een oplating met de wind meedreef.
 
 Bron voor beide stations: University of Wyoming Atmospheric Soundings, product FM35.
 
@@ -41,7 +41,7 @@ Alleen de exportbestanden voor één station schrijven:
 python -c "from src.sounding_plot import export_site; export_site('de_bilt')"
 ```
 
-Per station levert dat `app/data/<station>-meta.json`, `<station>-recent.bin` (laatste 60 dagen, losse oplatingen), `<station>-year.bin` (laatste 400 dagen, daggemiddelden) en `<station>-archive.bin` (hele reeks in maximaal 1.200 gelijke tijdvakken; een vak zonder oplating blijft leeg, zodat gaten zichtbaar blijven). De browser tekent die bestanden in `index.html`.
+Per station levert dat `app/data/<station>-meta.json`, `<station>-recent.bin` (laatste 60 dagen, losse oplatingen), `<station>-year.bin` (laatste 400 dagen, daggemiddelden) en `<station>-archive.bin` (hele reeks in maximaal 1.200 gelijke tijdvakken; een vak zonder oplating blijft leeg, zodat gaten zichtbaar blijven). De trajecten staan in `<station>-traj.json` en `.bin` (laatste 60 dagen) en in `<station>-year-traj.json` en `.bin` (laatste 400 dagen). De browser tekent die bestanden in `index.html`.
 
 Historie ophalen of gaten vullen. Standaard begint dit bij de eerste oplating van het station in de Wyoming-inventaris; bestaande tijden worden overgeslagen en er wordt elke 20 oplatingen opgeslagen, dus een onderbroken run kan gewoon opnieuw worden gestart:
 
@@ -66,9 +66,40 @@ De controle maakt onderscheid tussen fouten en waarschuwingen. Alleen fouten wor
 
 Gaten van een week of langer en oplatingen op andere uren dan 00, 06, 12 of 18 UTC zijn waarschuwingen. Ze komen in het rapport, maar worden nooit verwijderd: elke opgeslagen tijd komt uit de inventaris, dus een gat (zoals De Bilt 2014–2024) of een oplating om 03 UTC is wat de bron bevat.
 
+## Trajectorie
+
+Het paneel staat boven de grafieken en laadt Three.js en de ondergrond zodra het bijna in beeld is. De cursor in de grafieken kiest de oplating en de hoogte van de ballon. Met de slider of de afspeelknop doorloop je de vlucht, en de hoogte van de ballon staat als gele stippellijn in de hoogtegrafieken.
+
+Het spoor is standaard geel. Je kunt het ook kleuren op hoogte, temperatuur, wind, relatieve vochtigheid, mengverhouding of potentiële temperatuur, met dezelfde kleurschalen als in de grafieken en het hodogram. "Hele periode" toont alle oplatingen in beeld tegelijk. Bij "Een jaar" tonen de grafieken daggemiddelden en laat het 3D-beeld de laatste oplating van de gekozen dag zien. Bij "Alles" is er geen traject, omdat die periode gemiddelden over meerdere oplatingen bevat.
+
+Three.js 0.188.0 (MIT-licentie) staat ongewijzigd in `app/vendor/three/`, met alleen de onderdelen die het paneel gebruikt. Neem bij een nieuwe versie alle bestanden in die map uit dezelfde release over.
+
+### Berekening
+
+FM35 bevat geen positie of tijd per niveau. `src/trajectory.py` reconstrueert het traject daarom uit de wind:
+
+- De ballon stijgt met 5 m/s en drijft in elke laag mee met het gemiddelde van de wind onder en boven in die laag.
+- Het traject begint bij het laagste en eindigt bij het hoogste niveau met wind. Voor De Bilt is dat ongeveer 16 km.
+- De export bevat elke 30 seconden (150 m) een punt, en voor het jaar elke 90 seconden (450 m). Meetwaarden buiten het gemeten bereik blijven leeg.
+
+De kaart onder "Toelichting" gebruikt dezelfde trajecten, behalve bij "Alles".
+
+De positie en de vluchttijd zijn dus schattingen. Voor 7 oplatingen uit november en december 2026 zijn ze vergeleken met de GPS-posities in BUFR. De horizontale afwijking was 0,2 tot 9,0 km bij een drift van 5 tot 112 km, en de afwijking in tijd was maximaal 7,6 minuten. De daling na het knappen van de ballon ontbreekt.
+
+### Ondergrond
+
+De ondergrond heeft twee stijlen, reliëf en satelliet. Elke stijl bestaat uit een beeld van het hele gebied (ongeveer 390 m per pixel) en een scherper beeld van 280 bij 280 km rond elk station (ongeveer 70 m per pixel). De beelden staan als `ground-*.webp` in `app/images/` en horen niet bij de dagelijkse update. Opnieuw maken is alleen nodig bij een nieuw station of een andere stijl:
+
+```bash
+pip install -e ".[ground]"
+python -m src.ground_texture --cache <map voor gedownloade tegels>
+```
+
+Hoogte en satellietbeeld komen van [Mapterhorn](https://mapterhorn.com/attribution/) en bevatten gewijzigde Copernicus Sentinel-gegevens. Het water komt van [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://www.openmaptiles.org/), met data van [OpenStreetMap](https://www.openstreetmap.org/copyright).
+
 ## Testen
 
-De suite onder `tests/` dekt de parsers, het Parquet-archief, de WMO-tropopauzebepaling, de export naar `app/data` en het veldcontract met `atmosphere.js`. HTTP-aanroepen naar Wyoming worden gemockt; er is geen live netwerk nodig.
+De suite onder `tests/` dekt de parsers, het Parquet-archief, de WMO-tropopauzebepaling, de trajectberekening, de ondergrond, de export naar `app/data` en het veldcontract met `atmosphere.js`. De tests van de ondergrond worden overgeslagen als Pillow ontbreekt (groep `ground`). HTTP-aanroepen naar Wyoming worden gemockt; er is geen live netwerk nodig.
 
 ```bash
 pip install -e ".[dev]"
@@ -94,6 +125,8 @@ noctilucent/
 │   ├── sounding_scraper.py # Wyoming FM35 ophalen
 │   ├── sounding_store.py   # Parquet lezen en schrijven
 │   ├── sounding_plot.py    # export naar app/data
+│   ├── trajectory.py       # traject uit de wind, export voor 3D en kaart
+│   ├── ground_texture.py   # ondergrond van het 3D-beeld, handmatig
 │   └── clean_data.py       # tijdstempelcontrole
 ├── data/
 │   ├── norderney_profiles.parquet
@@ -101,9 +134,10 @@ noctilucent/
 │   ├── de_bilt_profiles.parquet
 │   └── de_bilt_station.parquet
 ├── app/
-│   ├── data/               # <station>-meta.json, -recent/-year/-archive.bin
-│   ├── scripts/
+│   ├── data/               # <station>-meta.json, -recent/-year/-archive.bin, -traj en -year-traj (.json/.bin)
+│   ├── scripts/            # grafieken, kaart, 3D-paneel (flight-panel.js, trajectory-3d.js)
 │   ├── styles/
+│   ├── vendor/three/       # Three.js 0.188.0 met licentie
 │   └── images/
 ├── tests/                  # pytest-suite en fixtures
 ├── pyproject.toml

@@ -12,6 +12,7 @@ const FIELD_INDEX = {
 };
 const FIELD_COUNT = 9;
 const DAY = 86400000;
+const FLIGHTS_FAILED = "De trajecten zijn niet geladen. De kaart en het 3D-beeld tonen geen oplating.";
 
 const SCALES = {
     TEMP: {
@@ -137,6 +138,8 @@ const DEFAULT_STATION = "norderney";
 
 let meta = null;
 let recent = null;
+// Paths per period; `null` when not loaded. The archive has none.
+let flights = { recent: null, year: null };
 let year = null;
 let archive = null;
 let currentStation = DEFAULT_STATION;
@@ -149,6 +152,8 @@ let range1 = 0;
 let selected = 0;
 let hoverHeight = null;
 let hoverField = null;
+// Balloon height of the 3D view in m, drawn as a second line in the height charts.
+let flightHeight = null;
 let band = null;
 let moisture = "RELH";
 let temperature = "TEMP";
@@ -789,8 +794,91 @@ function hodoColor(heightM) {
     return `rgb(${r}, ${g}, ${blue})`;
 }
 
+// Shared with the map and the 3D view, so all use the same colours and notation.
 window.Noctilucent = window.Noctilucent || {};
 window.Noctilucent.heightColor = hodoColor;
+window.Noctilucent.scales = {
+    ...SCALES,
+    HEIGHT: {
+        min: HODO_STOPS[0].km,
+        max: HODO_STOPS[HODO_STOPS.length - 1].km,
+        unit: "km",
+        stops: HODO_STOPS.map(({ km, color }) => {
+            const { r, g, b } = parseHexColor(color);
+            return [km, [r, g, b]];
+        })
+    }
+};
+Object.assign(window.Noctilucent, { colorAt, paintScale, formatNum, formatStamp });
+
+async function loadFlights(slug, name) {
+    const response = await fetch(`app/data/${slug}-${name}.json`);
+    if (!response.ok) throw new Error(`${slug}-${name}.json`);
+    const spec = await response.json();
+    const blob = await fetch(spec.file);
+    if (!blob.ok) throw new Error(spec.file);
+    const values = new Int16Array(await blob.arrayBuffer());
+    const total = spec.count.reduce((sum, count) => sum + count, 0) * spec.fields.length;
+    if (values.length !== total) throw new Error(`Onverwachte grootte van ${spec.file}`);
+    const field = (index, name) => {
+        const column = spec.fields.indexOf(name);
+        const count = spec.count[index];
+        const start = spec.offset[index] + column * count;
+        const step = spec.fieldSteps[column];
+        const origin = { lat_deg: spec.lat, lon_deg: spec.lon }[name] ?? 0;
+        return Float32Array.from(
+            values.subarray(start, start + count),
+            (value) => (value === spec.missing ? NaN : origin + value * step)
+        );
+    };
+    const stepM = spec.stepS * spec.ascentRateMS;
+    const columnStart = (column) => (column > 0 ? spec.columnEnds[column - 1] : 0);
+    return {
+        ...spec,
+        times: spec.times.map((stamp) => Date.parse(stamp)),
+        stepM,
+        field,
+        heightM: (index, step) => spec.baseM[index] + step * stepM,
+        // Soundings of the chart columns from `from` up to `to`.
+        inColumns(from, to) {
+            const indices = [];
+            for (let i = columnStart(from); i < spec.columnEnds[to - 1]; i += 1) {
+                if (spec.count[i]) indices.push(i);
+            }
+            return indices;
+        },
+        isEmpty: (column) => columnStart(column) === spec.columnEnds[column]
+    };
+}
+
+// Path of the last sounding in a column, thinned to one point per 450 m for the map.
+function recordedTrajectory(column) {
+    const paths = window.Noctilucent.flights;
+    const index = paths ? paths.inColumns(column, column + 1).at(-1) : undefined;
+    if (index === undefined) return [];
+    const lat = paths.field(index, "lat_deg");
+    const lon = paths.field(index, "lon_deg");
+    const stride = Math.max(1, Math.round(450 / paths.stepM));
+    const points = [];
+    for (let step = 0; step < lat.length; step += 1) {
+        if (step % stride && step !== lat.length - 1) continue;
+        points.push([lat[step], lon[step], paths.heightM(index, step)]);
+    }
+    return points;
+}
+
+function publishSelection() {
+    const detail = {
+        // From the data on screen: activePeriod is already the next one while it loads.
+        source: active === recent ? "recent" : active === year ? "year" : "archive",
+        column: selected,
+        from: t0,
+        to: t1,
+        heightM: hoverHeight == null ? null : active.heights[hoverHeight]
+    };
+    window.Noctilucent.selection = detail;
+    window.dispatchEvent(new CustomEvent("noctilucent:selection", { detail }));
+}
 
 function buildTrajectory(timeIndex) {
     const surface = Number.isFinite(active.heights[0]) ? active.heights[0] : 0;
@@ -821,7 +909,8 @@ function buildTrajectory(timeIndex) {
 function publishTrajectory() {
     if (!active) return;
     const detail = {
-        points: buildTrajectory(selected),
+        // An archive column is a mean of many soundings, without a path of its own.
+        points: active === archive ? buildTrajectory(selected) : recordedTrajectory(selected),
         time: active.times[selected]
     };
     window.Noctilucent = window.Noctilucent || {};
@@ -1238,6 +1327,21 @@ function drawCursors() {
         ctx.stroke();
 
         const activeHover = hoverField === field.id;
+        if (flightHeight != null && !activeHover && FIELD_CANVAS[field.id] !== undefined) {
+            const flightY = yOfHeight(source, active.heights, flightHeight);
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 214, 90, 0.85)";
+            ctx.fillStyle = "rgb(255, 226, 130)";
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(source.plot.x, flightY);
+            ctx.lineTo(source.plot.x + source.plot.w, flightY);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x, flightY, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
         let y = source.plot.y + source.plot.h / 2;
         if (activeHover && hoverHeight != null && FIELD_CANVAS[field.id] !== undefined) {
             y = yOfHeight(source, active.heights, active.heights[hoverHeight]);
@@ -1319,6 +1423,7 @@ function drawFields() {
     drawSoundingPanel();
     drawCursors();
     updateReadout();
+    publishSelection();
 }
 
 function selectIndex(index) {
@@ -1328,6 +1433,7 @@ function selectIndex(index) {
     drawSoundingPanel();
     drawCursors();
     updateReadout();
+    publishSelection();
 }
 
 function setHover(canvas, clientX, clientY) {
@@ -1342,6 +1448,7 @@ function setHover(canvas, clientX, clientY) {
     if (timeChanged) drawSoundingPanel();
     drawCursors();
     updateReadout();
+    publishSelection();
 }
 
 function clearHover() {
@@ -1350,6 +1457,7 @@ function clearHover() {
     hoverField = null;
     drawCursors();
     updateReadout();
+    publishSelection();
 }
 
 function indexFromCanvas(canvas, clientX) {
@@ -1408,13 +1516,26 @@ async function applyPeriod(id) {
         archive = view;
         document.getElementById("status").textContent = "";
     }
-    if (period.source === "year" && !year) {
+    if (period.source === "year" && !(year && flights.year)) {
         document.getElementById("status").textContent = "Jaaroverzicht laden…";
-        const view = await loadView("year");
+        let failed = false;
+        const [view, paths] = await Promise.all([
+            year ?? loadView("year"),
+            // The charts work without the paths, so report this error and continue.
+            loadFlights(meta.slug, "year-traj").catch((error) => {
+                console.error(error);
+                failed = true;
+                return null;
+            })
+        ]);
         if (token !== loadToken) return;
         year = view;
-        document.getElementById("status").textContent = "";
+        flights.year = paths;
+        document.getElementById("status").textContent = failed ? FLIGHTS_FAILED : "";
+        // Another period was chosen while this one was loading.
+        if (activePeriod !== id) return;
     }
+    window.Noctilucent.flights = flights[period.source] ?? null;
     if (period.source === "recent") active = recent;
     else if (period.source === "year") active = year;
     else active = archive;
@@ -1664,10 +1785,21 @@ async function loadStation(slug) {
     const response = await fetch(`app/data/${slug}-meta.json`);
     if (!response.ok) throw new Error(`${slug}-meta.json`);
     const nextMeta = await response.json();
-    const nextRecent = await loadView("recent", nextMeta);
+    let flightsFailed = false;
+    const [nextRecent, nextFlights] = await Promise.all([
+        loadView("recent", nextMeta),
+        // The charts work without the paths, so report this error below and continue.
+        loadFlights(slug, "traj").catch((error) => {
+            console.error(error);
+            flightsFailed = true;
+            return null;
+        })
+    ]);
     if (token !== loadToken) return;
     meta = nextMeta;
     recent = nextRecent;
+    flights = { recent: nextFlights, year: null };
+    flightHeight = null;
     year = null;
     archive = null;
     currentStation = slug;
@@ -1677,9 +1809,14 @@ async function loadStation(slug) {
     const detail = { slug, name: meta.place, station: meta.station, operator: meta.operator, lat: stationLat, lon: stationLon };
     window.Noctilucent = window.Noctilucent || {};
     window.Noctilucent.station = detail;
+    window.Noctilucent.flights = nextFlights;
+    window.Noctilucent.ground = nextFlights && { slug, ...nextFlights.ground };
     window.dispatchEvent(new CustomEvent("noctilucent:station", { detail }));
     status.textContent = "";
     await applyPeriod(activePeriod);
+    if (flightsFailed && token === loadToken) {
+        status.textContent = FLIGHTS_FAILED;
+    }
 }
 
 function bindStations() {
@@ -1699,6 +1836,11 @@ function bindStations() {
         });
     });
 }
+
+window.addEventListener("noctilucent:flight-height", (event) => {
+    flightHeight = event.detail.heightM;
+    if (active) drawCursors();
+});
 
 async function start() {
     bindStations();

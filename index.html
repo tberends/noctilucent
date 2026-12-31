@@ -43,7 +43,9 @@
     {
         "imports": {
             "leaflet": "https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js",
-            "maplibre-gl": "https://unpkg.com/maplibre-gl@6.3.0/dist/maplibre-gl.mjs"
+            "maplibre-gl": "https://unpkg.com/maplibre-gl@6.3.0/dist/maplibre-gl.mjs",
+            "three": "./app/vendor/three/three.module.js",
+            "three/addons/": "./app/vendor/three/addons/"
         }
     }
     </script>
@@ -170,6 +172,97 @@
                 </div>
                 <p class="readout" id="readout" aria-live="polite"></p>
             </div>
+
+            <section class="card flight-card" id="flight" aria-labelledby="flight-title">
+                <header class="flight-head">
+                    <h2 id="flight-title">Trajectorie</h2>
+                    <p>Reconstructie uit de gemeten wind met een vaste stijgsnelheid van 5&nbsp;m/s. Geen GPS-meting. <span id="flight-note" hidden>Je ziet de laatste oplating van de gekozen dag, de grafieken tonen daggemiddelden.</span></p>
+                </header>
+                <div class="flight-body" id="flight-body">
+                    <div class="flight-view">
+                        <div class="flight-stage" id="flight-stage" role="img" aria-label="Driedimensionaal traject van de gekozen oplating"></div>
+                        <div class="flight-zoom" role="group" aria-label="Kaartbeeld">
+                            <button type="button" data-flight-zoom="in" aria-label="Inzoomen" title="Inzoomen">+</button>
+                            <button type="button" data-flight-zoom="out" aria-label="Uitzoomen" title="Uitzoomen">−</button>
+                            <button type="button" id="flight-enlarge" aria-label="Vergroten" title="Vergroten" hidden>
+                                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path class="grow" d="M6 2H2v4M10 2h4v4M14 10v4h-4M2 10v4h4"/>
+                                    <path class="shrink" d="M2 6h4V2M14 6h-4V2M10 14v-4h4M6 14v-4H2"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="flight-credits"><a href="https://mapterhorn.com/attribution/">Mapterhorn</a> · bevat gewijzigde Copernicus Sentinel-gegevens · <a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · data van <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p>
+                        <p class="flight-message" id="flight-message" role="status"></p>
+                        <div class="flight-readout">
+                            <p id="flight-time"></p>
+                            <dl id="flight-values"></dl>
+                        </div>
+                    </div>
+                    <div class="flight-transport">
+                        <button type="button" id="flight-play" aria-label="Vlucht afspelen">▶</button>
+                        <input type="range" id="flight-slider" min="0" max="1" step="any" value="0" aria-label="Moment in de vlucht">
+                        <output id="flight-elapsed" for="flight-slider"></output>
+                        <div class="switch" role="group" aria-label="Afspeelsnelheid">
+                            <button type="button" data-flight-speed="100" aria-pressed="false" title="100× de werkelijke snelheid">Langzaam</button>
+                            <button type="button" data-flight-speed="250" aria-pressed="true" title="250× de werkelijke snelheid">Normaal</button>
+                            <button type="button" data-flight-speed="500" aria-pressed="false" title="500× de werkelijke snelheid">Snel</button>
+                        </div>
+                        <button type="button" id="flight-speed" aria-label="Afspeelsnelheid: Normaal">Normaal</button>
+                    </div>
+                    <div class="flight-options">
+                        <div class="flight-field flight-colors">
+                            <span>Kleur</span>
+                            <div class="switch" role="group" aria-label="Kleur van het traject">
+                                <button type="button" data-flight-color="plain" aria-pressed="true" aria-label="Geel" title="Geel">Geel</button>
+                                <button type="button" data-flight-color="HEIGHT" aria-pressed="false" aria-label="Hoogte" title="Hoogte">Hoogte</button>
+                                <button type="button" data-flight-color="TEMP" aria-pressed="false" aria-label="Temperatuur" title="Temperatuur">Temp</button>
+                                <button type="button" data-flight-color="SKNT" aria-pressed="false" aria-label="Windsnelheid" title="Windsnelheid">Wind</button>
+                                <button type="button" data-flight-color="RELH" aria-pressed="false" aria-label="Relatieve vochtigheid" title="Relatieve vochtigheid">RV</button>
+                                <button type="button" data-flight-color="MIXR" aria-pressed="false" aria-label="Mengverhouding" title="Mengverhouding">Mix</button>
+                                <button type="button" data-flight-color="THTA" aria-pressed="false" aria-label="Potentiële temperatuur" title="Potentiële temperatuur">θ</button>
+                            </div>
+                        </div>
+                        <div class="flight-scale" id="flight-scale-row" hidden>
+                            <div class="scale" id="flight-scale"></div>
+                            <p>Grijs: geen meting</p>
+                        </div>
+                        <div class="flight-field flight-tracks">
+                            <span>Oplatingen</span>
+                            <div class="switch" role="group" aria-label="Oplatingen in beeld">
+                                <button type="button" data-flight-tracks="one" aria-pressed="true">Gekozen</button>
+                                <button type="button" data-flight-tracks="all" aria-pressed="false">Hele periode</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="flight-more" id="flight-more" aria-expanded="false" aria-controls="flight-scene">Weergave</button>
+                    <div class="flight-scene" id="flight-scene">
+                        <div class="flight-field">
+                            <span>Camera</span>
+                            <div class="switch" role="group" aria-label="Camerastand">
+                                <button type="button" data-flight-view="oblique" aria-pressed="true">Schuin</button>
+                                <button type="button" data-flight-view="top" aria-pressed="false">Boven</button>
+                                <button type="button" data-flight-view="side" aria-pressed="false">Zij</button>
+                                <button type="button" data-flight-view="follow" aria-pressed="false">Volgen</button>
+                            </div>
+                        </div>
+                        <div class="flight-field flight-vertical">
+                            <span>Verticaal</span>
+                            <div class="switch" role="group" aria-label="Verticale schaal">
+                                <button type="button" data-flight-vertical="1" aria-pressed="true">1×</button>
+                                <button type="button" data-flight-vertical="2" aria-pressed="false">2×</button>
+                                <button type="button" data-flight-vertical="3" aria-pressed="false">3×</button>
+                            </div>
+                        </div>
+                        <div class="flight-field">
+                            <span>Ondergrond</span>
+                            <div class="switch" role="group" aria-label="Ondergrond">
+                                <button type="button" data-flight-ground="relief" aria-pressed="true">Reliëf</button>
+                                <button type="button" data-flight-ground="satellite" aria-pressed="false">Satelliet</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             <div class="board">
                 <div class="charts" id="charts">
@@ -435,5 +528,6 @@
     <script src="app/scripts/main.js"></script>
     <script src="app/scripts/atmosphere.js"></script>
     <script type="module" src="app/scripts/launch-map.js"></script>
+    <script type="module" src="app/scripts/flight-panel.js"></script>
 </body>
 </html>

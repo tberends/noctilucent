@@ -1,11 +1,22 @@
 """Contract between Python export and the browser loader in atmosphere.js."""
 
+import json
 import re
 from pathlib import Path
 
-from src.sounding_plot import FIELDS, HEIGHT_COUNT
+import numpy as np
+import pandas as pd
+import pytest
 
-ATMOSPHERE_JS = Path(__file__).resolve().parents[1] / "app" / "scripts" / "atmosphere.js"
+from src.sounding_plot import FIELDS, HEIGHT_COUNT, export_site
+from src.sounding_store import PROFILE_COLUMNS, append_sounding, save_frames
+from src.stations import STATIONS
+from src.trajectory import FIELD_STEPS, MISSING, TRAJECTORY_FIELDS, resample_trajectory
+from tests.conftest import make_profile_rows, make_station_row
+
+ATMOSPHERE_JS = (
+    Path(__file__).resolve().parents[1] / "app" / "scripts" / "atmosphere.js"
+)
 
 
 def test_field_order_matches_atmosphere_js_field_index():
@@ -26,3 +37,96 @@ def test_field_count_matches_export_fields():
 
 def test_height_count_constant_is_positive():
     assert HEIGHT_COUNT == 80
+
+
+@pytest.fixture
+def exported_paths(archive_paths):
+    """Three soundings, the second without wind. Returns the raw profiles and the web files."""
+    stamps = pd.to_datetime(
+        ["2024-05-01 00:00", "2024-05-01 12:00", "2024-05-02 00:00"]
+    )
+    profiles, station = (
+        pd.DataFrame(columns=PROFILE_COLUMNS),
+        pd.DataFrame(columns=["time"]),
+    )
+    for stamp, levels in zip(stamps, (8, 10, 12)):
+        rows = make_profile_rows(stamp, n_levels=levels)
+        if levels == 10:
+            rows[["SKNT", "DRCT"]] = np.nan
+        profiles, station = append_sounding(
+            profiles, station, rows, make_station_row(stamp)
+        )
+    save_frames(profiles, station)
+    export_site()
+    web = archive_paths["web_dir"]
+    paths = json.loads((web / "norderney-traj.json").read_text(encoding="utf-8"))
+    meta = json.loads((web / "norderney-meta.json").read_text(encoding="utf-8"))
+    return profiles, meta, paths, np.fromfile(web / "norderney-traj.bin", dtype="<i2")
+
+
+def test_trajectory_index_matches_the_recent_grid_and_the_file_size(exported_paths):
+    _profiles, meta, paths, values = exported_paths
+    assert paths["times"] == meta["recent"]["times"]
+    assert paths["fields"] == TRAJECTORY_FIELDS
+    assert paths["columnEnds"] == [1, 2, 3]
+    assert paths["count"][1] == 0 and paths["topM"][1] is None
+    blocks = np.array(paths["count"]) * len(paths["fields"])
+    assert paths["offset"] == [0, *np.cumsum(blocks)[:-1]]
+    assert values.size == blocks.sum()
+
+
+def test_trajectory_values_survive_the_export(exported_paths):
+    profiles, _meta, paths, values = exported_paths
+    site = STATIONS["norderney"]
+    levels = profiles[profiles["time"] == pd.Timestamp("2024-05-02")]
+    expected = resample_trajectory(levels, site.lat, site.lon).samples
+    count, offset = paths["count"][2], paths["offset"][2]
+    for i, (field, step) in enumerate(zip(paths["fields"], paths["fieldSteps"])):
+        stored = values[offset + i * count : offset + (i + 1) * count]
+        origin = {"lat_deg": site.lat, "lon_deg": site.lon}.get(field, 0.0)
+        assert step == FIELD_STEPS[field]
+        assert not (stored == MISSING).any()
+        assert stored * step + origin == pytest.approx(expected[field], abs=step * 0.51)
+
+
+def test_ground_images_exist():
+    root = ATMOSPHERE_JS.parents[2]
+    for area in ("wide", *STATIONS):
+        for style in ("relief", "satellite"):
+            assert (root / f"app/images/ground-{area}-{style}.webp").exists()
+
+
+def test_flight_colours_have_data_and_a_chart_scale():
+    source = ATMOSPHERE_JS.read_text(encoding="utf-8")
+    page = (ATMOSPHERE_JS.parents[2] / "index.html").read_text(encoding="utf-8")
+    colours = set(re.findall(r'data-flight-color="(\w+)"', page))
+    assert {"plain", "HEIGHT"} < colours
+    for field in colours - {"plain", "HEIGHT"}:
+        assert field in TRAJECTORY_FIELDS
+        assert re.search(rf"^    {field}: \{{", source, re.MULTILINE)
+
+
+def test_year_paths_follow_the_columns_of_the_year_grid(archive_paths):
+    # Two soundings on 1 May, none on 2 May, one on 3 May: three daily columns.
+    stamps = pd.to_datetime(
+        ["2024-05-01 00:00", "2024-05-01 12:00", "2024-05-03 23:00"]
+    )
+    profiles, station = (
+        pd.DataFrame(columns=PROFILE_COLUMNS),
+        pd.DataFrame(columns=["time"]),
+    )
+    for stamp in stamps:
+        profiles, station = append_sounding(
+            profiles, station, make_profile_rows(stamp), make_station_row(stamp)
+        )
+    save_frames(profiles, station)
+    export_site()
+    web = archive_paths["web_dir"]
+    paths = json.loads((web / "norderney-year-traj.json").read_text(encoding="utf-8"))
+    meta = json.loads((web / "norderney-meta.json").read_text(encoding="utf-8"))
+    assert len(paths["columnEnds"]) == len(meta["year"]["times"]) == 3
+    assert paths["columnEnds"] == [2, 2, 3]
+    assert paths["times"] == [f"{stamp:%Y-%m-%dT%H:%M:%SZ}" for stamp in stamps]
+    # 7000 m at 5 m/s in steps of 90 s: 450 m per step, so 15 whole steps.
+    assert paths["stepS"] == 90
+    assert paths["count"] == [16, 16, 16]

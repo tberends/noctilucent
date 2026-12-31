@@ -340,11 +340,15 @@ def _pack_view(times, grids, tropopause):
 
 def site_files(slug: str) -> dict[str, str]:
     """File names under app/data for one station, e.g. de_bilt-meta.json."""
-    return {key: f"{slug}-{key}{'.json' if key == 'meta' else '.bin'}" for key in ("meta", "recent", "year", "archive")}
+    grids = {key: f"{slug}-{key}.bin" for key in ("recent", "year", "archive")}
+    return {"meta": f"{slug}-meta.json", **grids, "traj": f"{slug}-traj.bin", "year-traj": f"{slug}-year-traj.bin"}
 
 
 def export_site(station: Station | str | None = None) -> None:
-    """Write app/data/{slug}-meta.json and the recent, year and archive grids for one station."""
+    """Write the site files of one station: meta, the three grids and the trajectories."""
+    # Imported here because src.trajectory uses the interpolation functions of this module.
+    from src.trajectory import YEAR_STEP_S, export_trajectories
+
     if station is None:
         station = DEFAULT_STATION
     site = station if isinstance(station, Station) else get_station(station)
@@ -395,6 +399,25 @@ def export_site(station: Station | str | None = None) -> None:
     recent_bytes = _write_grid(WEB_DIR / files["recent"], recent_grids)
     year_bytes = _write_grid(WEB_DIR / files["year"], year_grids)
     archive_bytes = _write_grid(WEB_DIR / files["archive"], archive_grids)
+    path_count, path_bytes = export_trajectories(
+        profiles,
+        recent_times,
+        recent_tropopause,
+        list(range(1, len(recent_times) + 1)),
+        site,
+        WEB_DIR / files["traj"],
+    )
+    # The same bins as the year grid, so every column knows its own soundings.
+    year_edges, _labels = _time_bin_edges(times[year_slice], YEAR_DAYS)
+    year_count, year_path_bytes = export_trajectories(
+        profiles,
+        times[year_slice],
+        tropopause[year_slice],
+        [end for _start, end in year_edges],
+        site,
+        WEB_DIR / files["year-traj"],
+        YEAR_STEP_S,
+    )
 
     meta = {
         "slug": site.slug,
@@ -427,7 +450,9 @@ def export_site(station: Station | str | None = None) -> None:
     print(
         f"Export {site.name}: recent {len(recent_times)} oplatingen ({recent_bytes} bytes), "
         f"jaar {len(year_times)} dagen ({year_bytes} bytes), "
-        f"archief {len(archive_times)} kolommen ({archive_bytes} bytes)."
+        f"archief {len(archive_times)} kolommen ({archive_bytes} bytes), "
+        f"{path_count} trajecten ({path_bytes} bytes), "
+        f"{year_count} trajecten in het jaar ({year_path_bytes} bytes)."
     )
 
 

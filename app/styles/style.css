@@ -376,6 +376,379 @@ button:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
+.flight-card {
+    margin-bottom: 1rem;
+}
+
+.flight-head h2 {
+    margin: 0;
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 500;
+    font-size: 1.35rem;
+}
+
+.flight-head p {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+}
+
+.flight-body {
+    position: relative;
+    margin-top: 0.8rem;
+}
+
+/* Choices of one group share a frame, so groups read as units. */
+.flight-body .switch {
+    flex-wrap: nowrap;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(7, 11, 20, 0.72);
+    overflow: hidden;
+}
+
+.flight-body .switch button {
+    flex: 1 0 auto;
+    padding: 0.35rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    white-space: nowrap;
+}
+
+.flight-body .switch button + button {
+    border-left: 1px solid var(--line);
+}
+
+.flight-body button:focus-visible {
+    outline: 2px solid var(--ice);
+    outline-offset: -2px;
+}
+
+#flight-speed,
+.flight-more {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background-color: rgba(7, 11, 20, 0.72);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.88rem;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+}
+
+.flight-colors .switch button {
+    min-width: 2.6rem;
+}
+
+#flight-speed,
+.flight-more {
+    display: none;
+}
+
+.flight-field {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.flight-field > span {
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+/* On top of the stage, which is the first thing in the body. */
+.flight-scene {
+    position: absolute;
+    top: 0.7rem;
+    left: 0.7rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    max-width: calc(100% - 14rem); /* room for the readout */
+}
+
+.flight-scene .flight-field > span {
+    display: none;
+}
+
+.flight-scene .flight-vertical {
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(7, 11, 20, 0.72);
+}
+
+.flight-scene .flight-vertical > span {
+    display: block;
+    padding: 0 0.7rem;
+}
+
+.flight-scene .flight-vertical .switch {
+    border-width: 0 0 0 1px;
+    border-radius: 0 9px 9px 0;
+    background: none;
+}
+
+.flight-scale[hidden] {
+    display: none;
+}
+
+.flight-view {
+    position: relative;
+}
+
+.flight-stage {
+    height: clamp(320px, 46vh, 560px);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg);
+    cursor: grab;
+}
+
+.flight-stage:active {
+    cursor: grabbing;
+}
+
+.flight-stage canvas {
+    display: block;
+}
+
+.flight-zoom {
+    position: absolute;
+    left: 0.7rem;
+    bottom: 0.7rem;
+    display: flex;
+    gap: 0.4rem;
+}
+
+.flight-zoom button {
+    display: grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(7, 11, 20, 0.72);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.flight-zoom button[hidden],
+.flight-card:not(.is-enlarged) .shrink,
+.flight-card.is-enlarged .grow {
+    display: none;
+}
+
+.flight-message {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 1rem 2rem;
+    text-align: center;
+    pointer-events: none;
+}
+
+.flight-message:empty {
+    display: none;
+}
+
+.flight-readout {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(7, 11, 20, 0.72);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.flight-readout p {
+    margin: 0 0 0.35rem;
+    color: var(--muted);
+}
+
+.flight-readout dl {
+    display: grid;
+    gap: 0.1rem;
+    margin: 0;
+}
+
+.flight-readout dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.2rem;
+}
+
+.flight-readout dt {
+    color: var(--muted);
+}
+
+.flight-readout dd {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.flight-transport {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 10.5rem auto;
+    align-items: center;
+    gap: 0.8rem;
+    margin-top: 0.8rem;
+}
+
+#flight-play {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid rgba(255, 214, 90, 0.55);
+    border-radius: 50%;
+    background: rgba(255, 214, 90, 0.14);
+    color: #ffe282;
+    font: inherit;
+    cursor: pointer;
+}
+
+#flight-slider {
+    width: 100%;
+    accent-color: #ffd65a;
+}
+
+#flight-elapsed {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.flight-body button:disabled,
+.flight-body input:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.flight-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem 1.5rem;
+    margin-top: 0.8rem;
+}
+
+.flight-options .flight-field {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.flight-tracks {
+    margin-left: auto;
+}
+
+.flight-scale {
+    display: flex;
+    flex: 1 1 240px;
+    align-items: center;
+    gap: 1.2rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.flight-scale .scale {
+    flex: 1 1 auto;
+    margin: 0;
+}
+
+.flight-scale p {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.flight-credits {
+    position: absolute;
+    right: 0.7rem;
+    bottom: 0.5rem;
+    max-width: calc(100% - 10.5rem);
+    margin: 0;
+    color: rgba(195, 208, 230, 0.6);
+    font-size: 0.68rem;
+    line-height: 1.35;
+    text-align: right;
+    text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg);
+}
+
+.flight-credits a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.flight-credits a:hover,
+.flight-credits a:focus-visible {
+    color: var(--ink);
+    text-decoration: underline;
+}
+
+.flight-card.is-enlarged {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    border-radius: 0;
+    background: var(--bg);
+    overflow: auto;
+}
+
+.flight-card.is-enlarged .flight-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.flight-card.is-enlarged .flight-view {
+    flex: 1;
+    min-height: 320px;
+}
+
+.flight-card.is-enlarged .flight-stage {
+    position: absolute;
+    inset: 0;
+    height: auto;
+}
+
+/* Not enough room for the legend between the two groups: give it its own line. */
+@media (min-width: 721px) and (max-width: 1000px) {
+    .flight-scale {
+        order: 1;
+        flex-basis: 100%;
+    }
+}
+
+@media (pointer: coarse) {
+    .flight-body .switch button,
+    #flight-speed,
+    .flight-more,
+    #flight-play,
+    #flight-slider {
+        min-height: 44px;
+    }
+
+    #flight-play,
+    .flight-zoom button {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+body.flight-enlarged {
+    overflow: hidden;
+}
+
 .board {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -1157,6 +1530,136 @@ button:focus-visible {
 }
 
 @media (max-width: 720px) {
+    .flight-stage {
+        height: 340px;
+    }
+
+    .flight-readout {
+        position: static;
+        margin-top: 0.6rem;
+    }
+
+    .flight-readout dl {
+        grid-template-columns: 1fr 1fr;
+        column-gap: 0.9rem;
+    }
+
+    .flight-readout dl div {
+        gap: 0.5rem;
+    }
+
+    .flight-zoom {
+        top: 0.7rem;
+        bottom: auto;
+    }
+
+    .flight-message {
+        bottom: auto;
+        height: 340px;
+    }
+
+    /* The readout sits below the stage here, so measure from the top. */
+    .flight-credits {
+        top: calc(340px - 0.4rem);
+        bottom: auto;
+        max-width: calc(100% - 1.4rem);
+        font-size: 0.62rem;
+        transform: translateY(-100%);
+    }
+
+    .flight-card.is-enlarged .flight-credits {
+        top: calc(58vh - 0.4rem);
+    }
+
+    .flight-card.is-enlarged .flight-view {
+        flex: none;
+    }
+
+    .flight-card.is-enlarged .flight-stage {
+        position: static;
+        height: 58vh;
+    }
+
+    .flight-transport {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 0 0.8rem;
+    }
+
+    .flight-transport .switch {
+        display: none;
+    }
+
+    #flight-speed {
+        display: block;
+        min-width: 6.2rem;
+        grid-area: 1 / 3;
+    }
+
+    #flight-elapsed {
+        grid-area: 2 / 2 / auto / -1;
+        font-size: 0.88rem;
+    }
+
+    .flight-options > *,
+    .flight-more {
+        width: 100%;
+    }
+
+    .flight-colors .switch button {
+        min-width: 2.2rem;
+        padding-inline: 0.2rem;
+    }
+
+    .flight-more {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 0.9rem;
+    }
+
+    .flight-more::after {
+        content: "";
+        width: 0.5rem;
+        height: 0.5rem;
+        border: solid var(--muted);
+        border-width: 0 1.5px 1.5px 0;
+        transform: translateY(-25%) rotate(45deg);
+    }
+
+    .flight-more[aria-expanded="true"]::after {
+        transform: translateY(25%) rotate(-135deg);
+    }
+
+    .flight-scene {
+        position: static;
+        display: none;
+        max-width: none;
+        margin-top: 0.7rem;
+    }
+
+    .flight-more[aria-expanded="true"] + .flight-scene {
+        display: grid;
+        gap: 0.7rem;
+    }
+
+    .flight-scene .flight-field > span {
+        display: block;
+        padding: 0;
+    }
+
+    .flight-scene .flight-vertical {
+        grid-template-columns: none;
+        gap: 0.25rem;
+        border: 0;
+        background: none;
+    }
+
+    .flight-scene .flight-vertical .switch {
+        border-width: 1px;
+        border-radius: 10px;
+        background: rgba(7, 11, 20, 0.72);
+    }
+
     body {
         font-size: 1rem;
     }
@@ -1448,6 +1951,15 @@ button:focus-visible {
 }
 
 @media (max-width: 380px) {
+    /* The seven colour buttons need the full width; the group keeps its aria-label. */
+    .flight-colors > span {
+        display: none;
+    }
+
+    .flight-options .flight-colors {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .team {
         grid-template-columns: 1fr;
     }
