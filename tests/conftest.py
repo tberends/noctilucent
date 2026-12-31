@@ -34,7 +34,6 @@ def archive_paths(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     monkeypatch.setattr(store, "DATA_DIR", data_dir)
-    monkeypatch.setattr(store, "PICKLE_PATH", data_dir / "sounding.pkl")
 
     web_dir = tmp_path / "app" / "data"
     monkeypatch.setattr(plot, "WEB_DIR", web_dir)
@@ -43,7 +42,6 @@ def archive_paths(tmp_path, monkeypatch):
         "data_dir": data_dir,
         "profiles": data_dir / "norderney_profiles.parquet",
         "station": data_dir / "norderney_station.parquet",
-        "pickle": data_dir / "sounding.pkl",
         "web_dir": web_dir,
     }
 

@@ -1,6 +1,5 @@
 # Example: https://weather.uwyo.edu/wsgi/sounding?datetime=2026-10-09%2012:00:00&id=10113&src=FM35&type=TEXT:LIST
 
-import pickle
 import re
 import threading
 import time
@@ -13,12 +12,10 @@ import pandas as pd
 import requests
 import urllib3
 
-import src.sounding_store as store
 from src.sounding_store import (
     MS_TO_KNOTS,
     PROFILE_VALUE_COLUMNS,
     append_sounding,
-    frames_from_legacy,
     latest_time,
     load_profiles,
     load_station,
@@ -304,21 +301,8 @@ def _resolve(station: Station | str | None) -> Station:
 
 
 def ensure_archive(station: Station | str | None = None):
-    """Load one station's Parquet archive. Norderney converts the legacy pickle once if needed."""
+    """Load one station's Parquet archive."""
     site = _resolve(station)
-    profiles = load_profiles(site.slug)
-    stored = load_station(site.slug)
-    if not stored.empty:
-        return profiles, stored
-    pickle_path = store.PICKLE_PATH
-    if site.slug != DEFAULT_STATION or not pickle_path.exists():
-        return profiles, stored
-    print(f"Parquet ontbreekt, zet {pickle_path} om.")
-    with open(pickle_path, "rb") as handle:
-        legacy = pickle.load(handle)
-    profiles, stored = frames_from_legacy(legacy)
-    save_frames(profiles, stored, site.slug)
-    print(f"Omgezet: {stored['time'].nunique()} oplatingen, {len(profiles)} niveaus.")
     return load_profiles(site.slug), load_station(site.slug)
 
 
@@ -390,20 +374,6 @@ def scrape_sounding(station: Station | str | None = None) -> None:
     if not stored.empty:
         print(f"Laatste meting: {latest_time(stored).strftime('%Y-%m-%d %H:%M')}")
     print(f"Totaal {0 if stored.empty else stored['time'].nunique()} oplatingen.")
-
-
-def fetch_single_observation(target_date, station_number=STATION_NUMBER):
-    """Helper for older call sites. Returns None when the inventory slot is empty."""
-    observation = fetch_sounding(target_date, station_number)
-    if observation is None:
-        return None
-    profile_rows, station_row = observation
-    info = {key: value for key, value in station_row.items() if key != "time"}
-    return {
-        "key": target_date.strftime("%Y-%m-%d %H:%M"),
-        "table": profile_rows.drop(columns=["time"]),
-        "station_info": info,
-    }
 
 
 def _fetch_parallel(site, wanted, profiles, station, save_interval, workers):

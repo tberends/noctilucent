@@ -8,8 +8,6 @@ import pandas as pd
 from src.stations import DEFAULT_STATION
 
 DATA_DIR = Path("data")
-# Legacy dict-of-frames archive; only ever existed for Norderney.
-PICKLE_PATH = DATA_DIR / "sounding.pkl"
 
 PROFILE_COLUMNS = [
     "time",
@@ -90,30 +88,6 @@ def append_sounding(profiles, station, profile_rows, station_row):
         station = extra_station
     else:
         station = pd.concat([station, extra_station], ignore_index=True)
-    return profiles, station
-
-
-def frames_from_legacy(data):
-    """Convert the legacy dict-of-frames pickle into the two tables."""
-    profile_frames = []
-    station_rows = []
-    for item in data.values():
-        info = item["station_info"]
-        timestamp = pd.to_datetime(info["Observation time"], format="%y%m%d/%H%M")
-        table = item["table"].reindex(columns=PROFILE_VALUE_COLUMNS)
-        numeric = table.apply(pd.to_numeric, errors="coerce")
-        numeric.insert(0, "time", timestamp)
-        profile_frames.append(numeric)
-
-        row = {"time": timestamp, "Observation time": info["Observation time"]}
-        for key, value in info.items():
-            if key == "Observation time":
-                continue
-            row[key] = value
-        station_rows.append(row)
-
-    profiles = pd.concat(profile_frames, ignore_index=True) if profile_frames else pd.DataFrame(columns=PROFILE_COLUMNS)
-    station = pd.DataFrame(station_rows) if station_rows else pd.DataFrame(columns=["time"])
     return profiles, station
 
 

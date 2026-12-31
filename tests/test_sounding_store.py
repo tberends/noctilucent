@@ -8,7 +8,6 @@ import pytest
 from src.sounding_store import (
     PROFILE_COLUMNS,
     append_sounding,
-    frames_from_legacy,
     latest_time,
     load_profiles,
     load_station,
@@ -91,25 +90,6 @@ def test_append_sounding_does_not_write_disk(archive_paths, sample_sounding):
     )
     assert len(station) == 1
     assert not archive_paths["profiles"].exists()
-
-
-def test_frames_from_legacy_converts_observation_time():
-    stamp = datetime(2024, 6, 15, 12, 0)
-    table = make_profile_rows(pd.Timestamp(stamp)).drop(columns=["time"])
-    legacy = {
-        "2024-06-15 12:00": {
-            "table": table,
-            "station_info": {
-                "Observation time": "240615/1200",
-                "Station number": "10113",
-                "K index": 8.0,
-            },
-        }
-    }
-    profiles, station = frames_from_legacy(legacy)
-    assert latest_time(station) == stamp
-    assert float(station.iloc[0]["K index"]) == pytest.approx(8.0)
-    assert set(PROFILE_COLUMNS).issubset(profiles.columns)
 
 
 def test_station_deduplicates_on_time(archive_paths):

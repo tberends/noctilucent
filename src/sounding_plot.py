@@ -431,10 +431,5 @@ def export_site(station: Station | str | None = None) -> None:
     )
 
 
-def plot_sounding():
-    """Legacy name kept for older call sites such as main.py."""
-    export_site()
-
-
 if __name__ == "__main__":
     export_site()
