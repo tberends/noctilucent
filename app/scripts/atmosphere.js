@@ -1476,6 +1476,16 @@ function heightFromCanvas(canvas, clientY) {
     return Math.min(active.nH - 1, Math.max(0, Math.round(fraction * (active.nH - 1))));
 }
 
+function drawSondeTop(km) {
+    const ladder = document.getElementById("altitude-ladder");
+    if (!ladder || !km) return;
+    const y = 206 - km * 2.1;
+    document.getElementById("ladder-top").setAttribute("transform", `translate(0 ${y})`);
+    document.getElementById("ladder-measured").setAttribute("y", y);
+    document.getElementById("ladder-top-km").textContent = `~${km} km`;
+    ladder.setAttribute("aria-label", `Hoogteladder: oppervlak, top van de sonde rond ${km} km en mesopauze rond 80 km`);
+}
+
 function fillHero() {
     const latest = meta.latest;
     document.getElementById("station-label").textContent = `${meta.place} · ${meta.station}`;
@@ -1483,6 +1493,7 @@ function fillHero() {
     document.getElementById("hero-title").textContent = `Radiosondes ${meta.place}`;
     const note = document.getElementById("launch-note");
     if (note && meta.launchNote) note.textContent = meta.launchNote;
+    drawSondeTop(meta.sondeTopKm);
     const time = document.getElementById("latest-time");
     time.dateTime = latest.time;
     time.textContent = formatStamp(Date.parse(latest.time));

@@ -428,6 +428,7 @@ def export_site(station: Station | str | None = None) -> None:
         "lat": site.lat,
         "lon": site.lon,
         "launchNote": site.launch_note,
+        "sondeTopKm": site.sonde_top_km,
         "heights": [round(float(height), 1) for height in heights],
         "fields": FIELDS,
         "tempClimate": _climate_payload(climate),

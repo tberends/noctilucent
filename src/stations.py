@@ -17,6 +17,8 @@ class Station:
     lon: float
     history_start: datetime
     launch_note: str
+    # Usual top of the current profiles; launch_note mentions the same height.
+    sonde_top_km: int
 
 
 STATIONS: dict[str, Station] = {
@@ -36,6 +38,7 @@ STATIONS: dict[str, Station] = {
             "en af en toe om 06:00 of 18:00. Een oplating geeft temperatuur, vocht en wind "
             "van het oppervlak tot de top van de sonde, meestal rond 30 km."
         ),
+        sonde_top_km=30,
     ),
     "de_bilt": Station(
         slug="de_bilt",
@@ -54,6 +57,7 @@ STATIONS: dict[str, Station] = {
             "geen FM35-berichten van De Bilt in de bron. Sinds oktober 2024 loopt het profiel "
             "tot 100 hPa, ongeveer 16 km; oudere oplatingen reiken tot 23 à 27 km."
         ),
+        sonde_top_km=16,
     ),
 }
 

@@ -101,7 +101,7 @@
 </head>
 <body>
     <header class="site-header">
-        <a class="brand" href="#metingen">
+        <a class="brand" href="#metingen" aria-label="Noctilucent">
             <img class="brand-mark" src="app/images/favicon.svg" alt="" width="32" height="32" decoding="async">
             <span class="brand-name">Noctilucent</span>
         </a>
@@ -404,27 +404,87 @@
                             en af en toe om 06:00 of 18:00. Een oplating geeft temperatuur, vocht en wind
                             van het oppervlak tot de top van de sonde, meestal rond 30 km.
                         </p>
-                        <figure class="altitude-figure">
-                            <img src="app/images/altitude-ladder.svg" alt="Hoogteladder: oppervlak, sondeplafond rond 30 km en mesopauze rond 80 km" width="280" height="168" decoding="async">
-                        </figure>
                     </div>
-                    <div id="launch-map" class="launch-map" role="region" aria-label="Kaart van DWD-station 10113 op Norderney"></div>
+                    <figure class="altitude-figure">
+                        <!-- To scale: 2.1 units per km, surface at y = 206. atmosphere.js moves #ladder-top per station. -->
+                        <svg id="altitude-ladder" class="altitude-ladder" viewBox="0 0 320 224" width="320" height="224" role="img" aria-label="Hoogteladder: oppervlak, top van de sonde rond 30 km en mesopauze rond 80 km">
+                            <defs>
+                                <linearGradient id="ladder-sky" x1="0" y1="1" x2="0" y2="0">
+                                    <stop offset="0" stop-color="#17375c"/>
+                                    <stop offset="0.45" stop-color="#0f2038"/>
+                                    <stop offset="1" stop-color="#0a1322"/>
+                                </linearGradient>
+                                <linearGradient id="ladder-nlc" x1="0" y1="0" x2="1" y2="0">
+                                    <stop offset="0" stop-color="#9fd6ff" stop-opacity="0.2"/>
+                                    <stop offset="0.5" stop-color="#e7f2fb"/>
+                                    <stop offset="1" stop-color="#9fd6ff" stop-opacity="0.3"/>
+                                </linearGradient>
+                                <clipPath id="ladder-clip"><path d="M1 13a12 12 0 0 1 12-12h64a12 12 0 0 1 12 12v193H1z"/></clipPath>
+                            </defs>
+                            <g clip-path="url(#ladder-clip)">
+                                <rect width="90" height="206" fill="url(#ladder-sky)"/>
+                                <rect id="ladder-measured" y="143" width="90" height="206" fill="rgba(159, 214, 255, 0.13)"/>
+                                <path d="M8 40C24 33 40 44 56 37S76 38 82 35" fill="none" stroke="url(#ladder-nlc)" stroke-width="3.5" stroke-linecap="round"/>
+                                <path d="M14 47C30 41 44 50 60 44S74 45 78 43" fill="none" stroke="url(#ladder-nlc)" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+                            </g>
+                            <path d="M1 206V13a12 12 0 0 1 12-12h64a12 12 0 0 1 12 12v193" fill="none" stroke="rgba(214, 228, 240, 0.2)"/>
+                            <g class="ladder-tick"><path d="M89 38h18"/><text x="116" y="43"><tspan class="ladder-km">~80 km</tspan> · mesopauze / NLC</text></g>
+                            <g class="ladder-tick" id="ladder-top" transform="translate(0 143)">
+                                <path d="M2 0h105" stroke-dasharray="3 3"/>
+                                <path d="M45 13v9" stroke="#d7ebf8"/>
+                                <circle cx="45" cy="8" r="5.5" fill="#d7ebf8"/>
+                                <rect x="41.5" y="22" width="7" height="5" rx="1" fill="#9fd6ff"/>
+                                <text x="116" y="5"><tspan class="ladder-km" id="ladder-top-km">~30 km</tspan> · top van de sonde</text>
+                            </g>
+                            <g class="ladder-tick"><path d="M0 206h107" /><text x="116" y="211"><tspan class="ladder-km">0 km</tspan> · oppervlak</text></g>
+                        </svg>
+                    </figure>
+                    <figure class="map-figure">
+                        <div id="launch-map" class="launch-map" role="region" aria-label="Kaart van DWD-station 10113 op Norderney"></div>
+                        <figcaption class="map-caption">De lijn op de kaart is een geschatte drift tijdens de oplating, berekend uit het windprofiel van de geselecteerde sounding (stijgsnelheid circa 5&nbsp;m/s). De kleur volgt dezelfde hoogteschaal als het hodogram.</figcaption>
+                    </figure>
                 </div>
-                <p class="map-caption">De lijn op de kaart is een geschatte drift tijdens de oplating, berekend uit het windprofiel van de geselecteerde sounding (stijgsnelheid circa 5&nbsp;m/s). De kleur volgt dezelfde hoogteschaal als het hodogram.</p>
                 <figure class="nlc-figure">
                     <figcaption>Vormen van lichtende nachtwolken (WMO)</figcaption>
-                    <img src="app/images/nlc-types.svg" alt="Schets van NLC type I sluiers, type II banden en type III billows" width="520" height="132" decoding="async">
                     <dl class="nlc-types">
                         <div>
-                            <dt>Type I · sluiers</dt>
+                            <dt>
+                                <svg class="nlc-sketch" viewBox="0 0 160 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                                    <defs>
+                                        <linearGradient id="nlc-glow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="160" y2="0">
+                                            <stop offset="0" stop-color="#6ea0c8" stop-opacity="0.1"/>
+                                            <stop offset="0.5" stop-color="#e7f2fb" stop-opacity="0.95"/>
+                                            <stop offset="1" stop-color="#9fd6ff" stop-opacity="0.15"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M-4 32C28 22 52 38 84 28S136 30 164 24" stroke-width="14" opacity="0.16"/>
+                                    <path d="M-4 40C30 32 58 46 90 37S140 40 164 35" stroke-width="9" opacity="0.22"/>
+                                    <path d="M-4 34C28 26 54 40 86 31S138 33 164 28" stroke-width="3" opacity="0.4"/>
+                                </svg>
+                                Type I · sluiers
+                            </dt>
                             <dd>Dunne, vaak structuurarme lagen. Ze vormen de zwakste gloed en liggen als een sluier over de schemerhemel.</dd>
                         </div>
                         <div>
-                            <dt>Type II · banden</dt>
+                            <dt>
+                                <svg class="nlc-sketch" viewBox="0 0 160 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                                    <path d="M-4 24C30 15 60 29 92 19S142 22 164 17" stroke-width="5"/>
+                                    <path d="M-4 38C32 29 62 43 94 33S144 36 164 31" stroke-width="4.5" opacity="0.75"/>
+                                    <path d="M-4 52C30 44 64 57 96 47S144 50 164 45" stroke-width="3.5" opacity="0.5"/>
+                                </svg>
+                                Type II · banden
+                            </dt>
                             <dd>Lange, min of meer parallelle strepen. Dit is het type dat Noctilucent in de merktekening gebruikt: heldere ijsblauwe banden.</dd>
                         </div>
                         <div>
-                            <dt>Type III · billows</dt>
+                            <dt>
+                                <svg class="nlc-sketch" viewBox="0 0 160 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                                    <path d="M-6 24q8 -11 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0" stroke-width="2.5" opacity="0.5"/>
+                                    <path d="M-6 37q8 -11 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0" stroke-width="3.5" opacity="0.95"/>
+                                    <path d="M-6 50q8 -11 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0" stroke-width="2.5" opacity="0.6"/>
+                                </svg>
+                                Type III · billows
+                            </dt>
                             <dd>Korte, dichte rimpelingen of kamvormige golven, vaak waar banden elkaar kruisen. Ze wijzen op golfbeweging in de mesosfeer.</dd>
                         </div>
                     </dl>

@@ -35,6 +35,14 @@ def test_field_count_matches_export_fields():
     assert int(match.group(1)) == len(FIELDS)
 
 
+@pytest.mark.parametrize("site", STATIONS.values(), ids=lambda site: site.slug)
+def test_sonde_top_matches_the_launch_note_and_the_exported_meta(site):
+    path = ATMOSPHERE_JS.parents[1] / "data" / f"{site.slug}-meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    assert f"{site.sonde_top_km} km" in site.launch_note
+    assert meta["sondeTopKm"] == site.sonde_top_km
+
+
 def test_height_count_constant_is_positive():
     assert HEIGHT_COUNT == 80
 

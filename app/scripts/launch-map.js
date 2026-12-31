@@ -119,5 +119,6 @@ if (mapElement) {
 
     map.whenReady(refreshSize);
     layer.getMaplibreMap().once("load", refreshSize);
-    window.addEventListener("resize", refreshSize);
+    // The map stretches with the text beside it, which differs per station.
+    new ResizeObserver(refreshSize).observe(mapElement);
 }
