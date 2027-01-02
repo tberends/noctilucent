@@ -101,7 +101,7 @@
 </head>
 <body>
     <header class="site-header">
-        <a class="brand" href="#metingen" aria-label="Noctilucent">
+        <a class="brand" href="#trajectorie" aria-label="Noctilucent">
             <img class="brand-mark" src="app/images/favicon.svg" alt="" width="32" height="32" decoding="async">
             <span class="brand-name">Noctilucent</span>
         </a>
@@ -115,7 +115,9 @@
         </p>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
         <nav id="site-nav" class="site-nav" data-open="false">
+            <a href="#trajectorie">Trajectorie</a>
             <a href="#metingen">Metingen</a>
+            <a href="#analyse">Analyse</a>
             <a href="#toelichting">Toelichting</a>
             <a href="#over">Over</a>
             <a href="#contact">Contact</a>
@@ -162,7 +164,7 @@
             </div>
         </section>
 
-        <section class="workspace wrap" id="metingen">
+        <section class="workspace wrap" id="trajectorie" aria-labelledby="flight-title">
             <div class="toolbar">
                 <div class="periods" role="group" aria-label="Periode">
                     <button type="button" data-period="14d">14 dagen</button>
@@ -170,7 +172,6 @@
                     <button type="button" data-period="1y">Een jaar</button>
                     <button type="button" data-period="all">Alles</button>
                 </div>
-                <p class="readout" id="readout" aria-live="polite"></p>
             </div>
 
             <section class="card flight-card" id="flight" aria-labelledby="flight-title">
@@ -264,11 +265,27 @@
                 </div>
             </section>
 
+        </section>
+
+        <section class="workspace wrap" id="metingen" aria-labelledby="metingen-title">
+            <header class="section-head">
+                <h2 id="metingen-title">Metingen</h2>
+                <p>Profielen, stabiliteitsindices en de sounding in de gekozen periode.</p>
+            </header>
+            <div class="toolbar">
+                <div class="periods" role="group" aria-label="Periode">
+                    <button type="button" data-period="14d">14 dagen</button>
+                    <button type="button" data-period="60d" aria-pressed="true">60 dagen</button>
+                    <button type="button" data-period="1y">Een jaar</button>
+                    <button type="button" data-period="all">Alles</button>
+                </div>
+                <p class="readout" id="readout" aria-live="polite"></p>
+            </div>
             <div class="board">
                 <div class="charts" id="charts">
                     <article class="card">
                         <header class="card-head">
-                            <h2>Temperatuur</h2>
+                            <h3>Temperatuur</h3>
                             <p>De lichte lijn is de tropopauze. De anomalie is ten opzichte van het klimatologische maandgemiddelde op elke hoogte: blauw is kouder dan normaal, warm is warmer.</p>
                             <div class="switch" role="group" aria-label="Temperatuurgrootheid">
                                 <button type="button" data-temperature="TEMP" aria-pressed="true">Temperatuur</button>
@@ -284,7 +301,7 @@
 
                     <article class="card">
                         <header class="card-head">
-                            <h2>Wind</h2>
+                            <h3>Wind</h3>
                             <p>Kleur is windsnelheid in knopen, of de anomalie ten opzichte van het klimatologische maandgemiddelde. De vanen tonen altijd de actuele richting.</p>
                             <div class="switch" role="group" aria-label="Windgrootheid">
                                 <button type="button" data-wind="SKNT" aria-pressed="true">Windsnelheid</button>
@@ -300,7 +317,7 @@
 
                     <article class="card">
                         <header class="card-head">
-                            <h2>Vocht</h2>
+                            <h3>Vocht</h3>
                             <p>Relatieve vochtigheid loopt van droog naar verzadigd. Mengverhouding is de hoeveelheid waterdamp in gram per kilogram droge lucht.</p>
                             <div class="switch" role="group" aria-label="Vochtgrootheid">
                                 <button type="button" data-moisture="RELH" aria-pressed="true">Relatieve vochtigheid</button>
@@ -316,7 +333,7 @@
 
                     <article class="card">
                         <header class="card-head">
-                            <h2>Potentiële temperatuur</h2>
+                            <h3>Potentiële temperatuur</h3>
                             <p>Temperatuur herleid naar 1000 hPa. Een toename met de hoogte wijst op een stabiele laag. De anomalie is ten opzichte van het klimatologische maandgemiddelde.</p>
                             <div class="switch" role="group" aria-label="Potentiële temperatuurgrootheid">
                                 <button type="button" data-theta="THTA" aria-pressed="true">Potentiële temperatuur</button>
@@ -332,7 +349,7 @@
 
                     <article class="card">
                         <header class="card-head">
-                            <h2>K-index</h2>
+                            <h3>K-index</h3>
                             <p>De K-index is over de hele reeks op dezelfde manier berekend. Boven 30 wordt onweer waarschijnlijker.</p>
                         </header>
                         <div class="plot plot-line">
@@ -343,7 +360,7 @@
 
                     <article class="card">
                         <header class="card-head">
-                            <h2>CAPE en lifted index</h2>
+                            <h3>CAPE en lifted index</h3>
                             <p>CAPE en de lifted index lopen tot 26 juni 2026. Daarna volgen MUCAPE en de virtuele lifted index.</p>
                             <ul class="legend">
                                 <li><i class="swatch solid cape"></i>CAPE</li>
@@ -361,7 +378,7 @@
 
                 <aside class="card profile-card">
                     <header class="card-head">
-                        <h2>Sounding</h2>
+                        <h3>Sounding</h3>
                         <p id="profile-time"></p>
                         <ul class="profile-legend" aria-hidden="true">
                             <li><i class="swatch solid temp"></i>Temperatuur</li>
@@ -375,7 +392,7 @@
                     </header>
                     <canvas id="profile" aria-label="Sounding van temperatuur, dauwpunt en parcel"></canvas>
                     <div class="hodo-block">
-                        <h3 class="hodo-title">Hodogram</h3>
+                        <h4 class="hodo-title">Hodogram</h4>
                         <p class="hodo-note">Windvectoren vanaf het oppervlak, continu gekleurd naar hoogte.</p>
                         <canvas id="hodograph" aria-label="Hodogram van windsnelheid en -richting"></canvas>
                         <div class="hodo-legend" aria-hidden="true">
@@ -388,6 +405,70 @@
                 </aside>
             </div>
             <p class="status" id="status" role="status"></p>
+        </section>
+
+        <section class="workspace wrap" id="analyse" aria-labelledby="analyse-title">
+            <header class="section-head">
+                <h2 id="analyse-title">Analyse</h2>
+                <p>Vergelijk jaren op één drukniveau met de spreiding van alle jaren.</p>
+            </header>
+            <article class="card analysis-card" id="analysis">
+                <div class="analysis-options">
+                    <div class="analysis-option">
+                        <span>Grootheid</span>
+                        <div class="switch" role="group" aria-label="Grootheid">
+                            <button type="button" data-analysis-field="TEMP" aria-pressed="true">Temperatuur</button>
+                            <button type="button" data-analysis-field="SKNT" aria-pressed="false">Windsnelheid</button>
+                            <button type="button" data-analysis-field="RELH" aria-pressed="false">Relatieve vochtigheid</button>
+                            <button type="button" data-analysis-field="MIXR" aria-pressed="false">Mengverhouding</button>
+                            <button type="button" data-analysis-field="THTA" aria-pressed="false">Potentiële temperatuur</button>
+                            <button type="button" data-analysis-field="HGHT" aria-pressed="false">Hoogte</button>
+                        </div>
+                    </div>
+                    <div class="analysis-option">
+                        <span>Drukniveau (hPa)</span>
+                        <div class="switch" role="group" aria-label="Drukniveau in hPa">
+                            <button type="button" data-analysis-level="1000" aria-pressed="false">1000</button>
+                            <button type="button" data-analysis-level="925" aria-pressed="false">925</button>
+                            <button type="button" data-analysis-level="850" aria-pressed="false">850</button>
+                            <button type="button" data-analysis-level="700" aria-pressed="false">700</button>
+                            <button type="button" data-analysis-level="500" aria-pressed="false">500</button>
+                            <button type="button" data-analysis-level="300" aria-pressed="false">300</button>
+                            <button type="button" data-analysis-level="200" aria-pressed="false">200</button>
+                            <button type="button" data-analysis-level="100" aria-pressed="false">100</button>
+                            <button type="button" data-analysis-level="50" aria-pressed="false">50</button>
+                            <button type="button" data-analysis-level="30" aria-pressed="false">30</button>
+                            <button type="button" data-analysis-level="20" aria-pressed="false">20</button>
+                            <button type="button" data-analysis-level="10" aria-pressed="true">10</button>
+                        </div>
+                    </div>
+                    <div class="analysis-option">
+                        <span>Jaren</span>
+                        <div class="analysis-years">
+                            <div class="switch year-chips" id="analysis-years" role="group" aria-label="Gekozen jaren"></div>
+                            <select id="analysis-add" aria-label="Jaar toevoegen" disabled><option value="">Jaar toevoegen</option></select>
+                            <div class="switch"><button type="button" id="analysis-all" aria-pressed="false">Alle jaren als lijn</button></div>
+                        </div>
+                    </div>
+                </div>
+                <header class="card-head">
+                    <h3 id="analysis-title">Temperatuur op 10 hPa (°C)</h3>
+                </header>
+                <div class="plot analysis-plot">
+                    <canvas id="analysis-field" class="field" role="img" tabindex="0" aria-label="Jaarverloop"></canvas>
+                    <canvas id="analysis-cursor" class="cursor" aria-hidden="true"></canvas>
+                    <p class="analysis-message" id="analysis-message" role="status"></p>
+                </div>
+                <ul class="legend analysis-legend">
+                    <li><i class="swatch solid median"></i>Mediaan</li>
+                    <li><i class="swatch fill band-inner"></i>25–75%</li>
+                    <li><i class="swatch fill band-outer"></i>10–90%</li>
+                    <li><i class="swatch solid extreme"></i>Minimum en maximum per datum</li>
+                </ul>
+                <p class="analysis-note" id="analysis-note"></p>
+                <p class="analysis-note">Daggemiddelden in UTC. De pluim gebruikt alle jaren met metingen (<span id="analysis-span"></span>) in een venster van <span id="analysis-window">15 dagen</span> rond elke datum.</p>
+                <p class="visually-hidden" id="analysis-live" aria-live="polite"></p>
+            </article>
         </section>
 
         <div class="sky-divider" aria-hidden="true">
@@ -589,5 +670,6 @@
     <script src="app/scripts/atmosphere.js"></script>
     <script type="module" src="app/scripts/launch-map.js"></script>
     <script type="module" src="app/scripts/flight-panel.js"></script>
+    <script type="module" src="app/scripts/analysis.js"></script>
 </body>
 </html>

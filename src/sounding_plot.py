@@ -341,12 +341,13 @@ def _pack_view(times, grids, tropopause):
 def site_files(slug: str) -> dict[str, str]:
     """File names under app/data for one station, e.g. de_bilt-meta.json."""
     grids = {key: f"{slug}-{key}.bin" for key in ("recent", "year", "archive")}
-    return {"meta": f"{slug}-meta.json", **grids, "traj": f"{slug}-traj.bin", "year-traj": f"{slug}-year-traj.bin"}
+    return {"meta": f"{slug}-meta.json", **grids, "traj": f"{slug}-traj.bin", "year-traj": f"{slug}-year-traj.bin", "seasonal": f"{slug}-seasonal.bin"}
 
 
 def export_site(station: Station | str | None = None) -> None:
-    """Write the site files of one station: meta, the three grids and the trajectories."""
+    """Write the site files of one station: meta, the three grids, trajectories and annual cycles."""
     # Imported here because src.trajectory uses the interpolation functions of this module.
+    from src.seasonal import export_seasonal
     from src.trajectory import YEAR_STEP_S, export_trajectories
 
     if station is None:
@@ -418,6 +419,7 @@ def export_site(station: Station | str | None = None) -> None:
         WEB_DIR / files["year-traj"],
         YEAR_STEP_S,
     )
+    seasonal_bytes, rejected = export_seasonal(profiles, site, WEB_DIR / files["seasonal"])
 
     meta = {
         "slug": site.slug,
@@ -453,7 +455,9 @@ def export_site(station: Station | str | None = None) -> None:
         f"jaar {len(year_times)} dagen ({year_bytes} bytes), "
         f"archief {len(archive_times)} kolommen ({archive_bytes} bytes), "
         f"{path_count} trajecten ({path_bytes} bytes), "
-        f"{year_count} trajecten in het jaar ({year_path_bytes} bytes)."
+        f"{year_count} trajecten in het jaar ({year_path_bytes} bytes), "
+        f"jaarverloop ({seasonal_bytes} bytes; afgekeurd: {rejected['levels']} niveaus, "
+        f"{rejected['wind']} windwaarden, {rejected['humidity']} vochtwaarden)."
     )
 
 

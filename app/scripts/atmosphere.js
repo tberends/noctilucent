@@ -810,6 +810,8 @@ window.Noctilucent.scales = {
     }
 };
 Object.assign(window.Noctilucent, { colorAt, paintScale, formatNum, formatStamp });
+// For analysis.js, so both files draw with the same margins, ticks and labels.
+Object.assign(window.Noctilucent, { months: MONTHS, prepare, niceTicks, drawHoverLabel });
 
 async function loadFlights(slug, name) {
     const response = await fetch(`app/data/${slug}-${name}.json`);

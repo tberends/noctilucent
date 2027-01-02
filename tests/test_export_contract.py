@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.seasonal import LEVELS_HPA, SEASONAL_FIELDS
 from src.sounding_plot import FIELDS, HEIGHT_COUNT, export_site
 from src.sounding_store import PROFILE_COLUMNS, append_sounding, save_frames
 from src.stations import STATIONS
@@ -112,6 +113,20 @@ def test_flight_colours_have_data_and_a_chart_scale():
     for field in colours - {"plain", "HEIGHT"}:
         assert field in TRAJECTORY_FIELDS
         assert re.search(rf"^    {field}: \{{", source, re.MULTILINE)
+
+
+def test_analysis_buttons_match_the_exported_levels_and_fields():
+    page = (ATMOSPHERE_JS.parents[2] / "index.html").read_text(encoding="utf-8")
+    source = (ATMOSPHERE_JS.parent / "analysis.js").read_text(encoding="utf-8")
+    levels = re.findall(r'data-analysis-level="(\d+)"', page)
+    fields = re.findall(r'data-analysis-field="(\w+)"', page)
+    assert [int(level) for level in levels] == LEVELS_HPA
+    assert fields == list(SEASONAL_FIELDS)
+    for field in fields:
+        assert re.search(rf"^    {field}: \{{", source, re.MULTILINE)
+    # The page starts at 10 hPa, in the markup and in the script.
+    assert 'data-analysis-level="10" aria-pressed="true"' in page
+    assert re.search(r"^let level = 10;", source, re.MULTILINE)
 
 
 def test_year_paths_follow_the_columns_of_the_year_grid(archive_paths):

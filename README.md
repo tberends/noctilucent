@@ -4,7 +4,7 @@
 
 # Noctilucent
 
-Statische site met radiosondes van DWD-station Norderney (10113) en KNMI-station De Bilt (06260). De pagina toont temperatuur, wind, vocht, potentiële temperatuur, K-index, CAPE en lifted index tegen hoogte en tijd. Bovenaan kies je de locatie; Norderney is de standaard, `?station=de_bilt` opent direct De Bilt. Het paneel "Trajectorie" laat zien hoe de ballon tijdens een oplating met de wind meedreef.
+Statische site met radiosondes van DWD-station Norderney (10113) en KNMI-station De Bilt (06260). De pagina toont temperatuur, wind, vocht, potentiële temperatuur, K-index, CAPE en lifted index tegen hoogte en tijd. Bovenaan kies je de locatie; Norderney is de standaard, `?station=de_bilt` opent direct De Bilt. De pagina heeft de secties Trajectorie, Metingen, Analyse en Toelichting. Trajectorie laat zien hoe de ballon tijdens een oplating met de wind meedreef, Analyse vergelijkt jaren op één drukniveau.
 
 Bron voor beide stations: University of Wyoming Atmospheric Soundings, product FM35.
 
@@ -41,7 +41,7 @@ Alleen de exportbestanden voor één station schrijven:
 python -c "from src.sounding_plot import export_site; export_site('de_bilt')"
 ```
 
-Per station levert dat `app/data/<station>-meta.json`, `<station>-recent.bin` (laatste 60 dagen, losse oplatingen), `<station>-year.bin` (laatste 400 dagen, daggemiddelden) en `<station>-archive.bin` (hele reeks in maximaal 1.200 gelijke tijdvakken; een vak zonder oplating blijft leeg, zodat gaten zichtbaar blijven). De trajecten staan in `<station>-traj.json` en `.bin` (laatste 60 dagen) en in `<station>-year-traj.json` en `.bin` (laatste 400 dagen). De browser tekent die bestanden in `index.html`.
+Per station levert dat `app/data/<station>-meta.json`, `<station>-recent.bin` (laatste 60 dagen, losse oplatingen), `<station>-year.bin` (laatste 400 dagen, daggemiddelden) en `<station>-archive.bin` (hele reeks in maximaal 1.200 gelijke tijdvakken; een vak zonder oplating blijft leeg, zodat gaten zichtbaar blijven). De trajecten staan in `<station>-traj.json` en `.bin` (laatste 60 dagen) en in `<station>-year-traj.json` en `.bin` (laatste 400 dagen). Het jaarverloop per drukniveau staat in `<station>-seasonal.json` en `.bin`. De browser tekent die bestanden in `index.html`.
 
 Historie ophalen of gaten vullen. Standaard begint dit bij de eerste oplating van het station in de Wyoming-inventaris; bestaande tijden worden overgeslagen en er wordt elke 20 oplatingen opgeslagen, dus een onderbroken run kan gewoon opnieuw worden gestart:
 
@@ -97,9 +97,22 @@ python -m src.ground_texture --cache <map voor gedownloade tegels>
 
 Hoogte en satellietbeeld komen van [Mapterhorn](https://mapterhorn.com/attribution/) en bevatten gewijzigde Copernicus Sentinel-gegevens. Het water komt van [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://www.openmaptiles.org/), met data van [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
+## Analyse
+
+De sectie toont één grootheid op één drukniveau (standaard temperatuur op 10 hPa) van januari tot en met december. Maximaal vier gekozen jaren staan als lijn over de pluim van alle jaren. `src/seasonal.py` berekent alles; de browser tekent alleen.
+
+- Alleen niveaus die in het FM35-bericht staan tellen mee, er wordt niet naar een drukniveau geïnterpoleerd. Een dagwaarde is het gemiddelde van de oplatingen op die UTC-dag.
+- De mediaan en de banden (25–75% en 10–90%) gebruiken alle daggemiddelden in een venster van 15 dagen rond de datum, uit alle jaren en inclusief het getoonde jaar. Nodig zijn minstens 5 jaren en 30 dagwaarden.
+- Minimum en maximum gelden voor de datum zelf, bij minstens 5 jaren. Ze vervallen als minder dan de helft van de datums dat haalt.
+- Niet elke ballon haalt de hoogste niveaus. Op Norderney heeft 58% van de oplatingen een meting op 10 hPa, in De Bilt 3% en geen enkele na 2014. De pluim kan daar vertekend zijn.
+
+Evidente fouten worden alleen in deze export weggelaten; het Parquet-archief blijft ongewijzigd. Een temperatuur of hoogte vervalt bij meer dan 6 robuuste standaardafwijkingen van de maandmediaan (wind: 7), maar alleen als de oplatingen binnen 48 uur die waarde niet ondersteunen. Zo blijven stratosferische opwarmingen en stormen staan. Boven 12 standaardafwijkingen vervalt een waarde altijd, net als een relatieve vochtigheid buiten 0–100%. Voor De Bilt zijn dat 134 niveaus, 14 windwaarden en 58 vochtwaarden, voor Norderney geen enkele.
+
+De weergave volgt de jaargrafieken van [NASA Ozone Watch](https://ozonewatch.gsfc.nasa.gov/meteorology/) en [NSIDC Charctic](https://nsidc.org/sea-ice-today/sea-ice-tools/charctic-interactive-sea-ice-graph).
+
 ## Testen
 
-De suite onder `tests/` dekt de parsers, het Parquet-archief, de WMO-tropopauzebepaling, de trajectberekening, de ondergrond, de export naar `app/data` en het veldcontract met `atmosphere.js`. De tests van de ondergrond worden overgeslagen als Pillow ontbreekt (groep `ground`). HTTP-aanroepen naar Wyoming worden gemockt; er is geen live netwerk nodig.
+De suite onder `tests/` dekt de parsers, het Parquet-archief, de WMO-tropopauzebepaling, de trajectberekening, het jaarverloop, de ondergrond, de export naar `app/data` en het veldcontract met `atmosphere.js` en `analysis.js`. De tests van de ondergrond worden overgeslagen als Pillow ontbreekt (groep `ground`). HTTP-aanroepen naar Wyoming worden gemockt; er is geen live netwerk nodig.
 
 ```bash
 pip install -e ".[dev]"
@@ -126,6 +139,7 @@ noctilucent/
 │   ├── sounding_store.py   # Parquet lezen en schrijven
 │   ├── sounding_plot.py    # export naar app/data
 │   ├── trajectory.py       # traject uit de wind, export voor 3D en kaart
+│   ├── seasonal.py         # jaarverloop per drukniveau voor de sectie Analyse
 │   ├── ground_texture.py   # ondergrond van het 3D-beeld, handmatig
 │   └── clean_data.py       # tijdstempelcontrole
 ├── data/
@@ -134,8 +148,8 @@ noctilucent/
 │   ├── de_bilt_profiles.parquet
 │   └── de_bilt_station.parquet
 ├── app/
-│   ├── data/               # <station>-meta.json, -recent/-year/-archive.bin, -traj en -year-traj (.json/.bin)
-│   ├── scripts/            # grafieken, kaart, 3D-paneel (flight-panel.js, trajectory-3d.js)
+│   ├── data/               # <station>-meta.json, -recent/-year/-archive.bin, -traj, -year-traj en -seasonal (.json/.bin)
+│   ├── scripts/            # grafieken, kaart, 3D-paneel (flight-panel.js, trajectory-3d.js), jaarverloop (analysis.js)
 │   ├── styles/
 │   ├── vendor/three/       # Three.js 0.188.0 met licentie
 │   └── images/

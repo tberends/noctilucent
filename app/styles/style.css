@@ -38,6 +38,8 @@
 
 html {
     scroll-behavior: smooth;
+    /* Room for the sticky header above a section that is opened from the menu. */
+    scroll-padding-top: 4rem;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
 }
@@ -194,7 +196,7 @@ button:focus-visible {
 }
 
 /* Keep the header on one line: the switch already names the station. */
-@media (max-width: 1060px) {
+@media (max-width: 1240px) {
     #station-label {
         display: none;
     }
@@ -204,7 +206,7 @@ button:focus-visible {
     }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1100px) {
     .site-header {
         gap: 0.9rem;
     }
@@ -215,6 +217,13 @@ button:focus-visible {
 
     .site-nav {
         gap: 0.9rem;
+    }
+}
+
+/* Six menu items leave no room for the time; the hero and the charts show it too. */
+@media (max-width: 880px) {
+    .station-line {
+        display: none;
     }
 }
 
@@ -350,6 +359,23 @@ button:focus-visible {
 
 .workspace {
     padding: 1.4rem 0 2rem;
+}
+
+.section-head {
+    margin-bottom: 1rem;
+}
+
+.section-head h2 {
+    margin: 0;
+    font-family: "Source Serif 4", Georgia, serif;
+    font-weight: 500;
+    font-size: 1.8rem;
+    line-height: 1.15;
+}
+
+.section-head p {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
 }
 
 .toolbar {
@@ -813,7 +839,7 @@ body.flight-enlarged {
     mask-image: radial-gradient(120% 90% at 100% 0%, #000 0%, transparent 58%);
 }
 
-.card-head h2 {
+.card-head h3 {
     margin: 0;
     font-family: "Source Serif 4", Georgia, serif;
     font-weight: 500;
@@ -928,6 +954,134 @@ body.flight-enlarged {
 
 .swatch.cape-fill { background: rgba(231, 160, 138, 0.55); }
 .swatch.cin-fill { background: rgba(142, 183, 232, 0.5); }
+
+.swatch.median { border-color: #d7ebf8; }
+.swatch.extreme { border-color: rgba(159, 214, 255, 0.5); border-top-width: 1px; }
+/* The inner band lies on top of the outer one in the chart. */
+.swatch.band-outer { background: rgba(111, 159, 214, 0.22); }
+.swatch.band-inner {
+    background:
+        linear-gradient(rgba(111, 159, 214, 0.34), rgba(111, 159, 214, 0.34)),
+        rgba(111, 159, 214, 0.22);
+}
+
+.analysis-options {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 1.1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.analysis-option {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 0.35rem 0.8rem;
+    align-items: baseline;
+}
+
+.analysis-option > span,
+.analysis-note {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.analysis-years {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.year-chips:empty {
+    display: none;
+}
+
+.switch.year-chips button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.year-chips button::before {
+    content: "";
+    width: 1rem;
+    border-top: 3px solid var(--year-color);
+    border-radius: 2px;
+}
+
+.year-chips button::after {
+    content: "×";
+    color: var(--muted);
+}
+
+.year-chips button:hover::after {
+    color: var(--ink);
+}
+
+#analysis-add {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.22rem 0.65rem;
+    background-color: #0d1524;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+#analysis-add:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+#analysis-add:focus-visible,
+#analysis-field:focus-visible {
+    outline: 2px solid var(--ice);
+    outline-offset: 2px;
+}
+
+.analysis-card .card-head h3 {
+    margin-bottom: 0.6rem;
+}
+
+.analysis-plot canvas.field,
+.analysis-plot canvas.cursor {
+    height: 380px;
+}
+
+.analysis-plot canvas.field {
+    cursor: crosshair;
+    touch-action: pan-y;
+}
+
+.analysis-message {
+    position: absolute;
+    inset: 40% 0 auto;
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.analysis-legend {
+    margin: 0.7rem 0 0.6rem 48px;
+}
+
+.analysis-note {
+    margin: 0.25rem 0 0 48px;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 
 .profile-legend {
     display: flex;
@@ -1963,6 +2117,24 @@ body.flight-enlarged {
     .plot-line canvas.field,
     .plot-line canvas.cursor {
         height: 150px;
+    }
+
+    .analysis-plot canvas.field,
+    .analysis-plot canvas.cursor {
+        height: 300px;
+    }
+
+    .analysis-option {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #analysis-add {
+        min-height: 2.25rem;
+    }
+
+    .analysis-legend,
+    .analysis-note {
+        margin-left: 0;
     }
 
     #profile {
